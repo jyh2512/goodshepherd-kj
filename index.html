@@ -96,7 +96,7 @@
     <!-- 하단 고정 6개 탭 내비게이션 -->
     <nav class="fixed md:sticky bottom-0 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 w-full max-w-[480px] z-30 bg-white border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
       <button type="button" onclick="switchTab('today')" data-tab="today"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
         </svg>
@@ -104,7 +104,8 @@
       </button>
 
       <button type="button" onclick="switchTab('prayer')" data-tab="prayer"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <span id="dot-prayer" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
         </svg>
@@ -112,7 +113,8 @@
       </button>
 
       <button type="button" onclick="switchTab('news')" data-tab="news"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <span id="dot-news" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
         </svg>
@@ -120,7 +122,8 @@
       </button>
 
       <button type="button" onclick="switchTab('mokjang')" data-tab="mokjang"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <span id="dot-mokjang" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
         </svg>
@@ -128,7 +131,8 @@
       </button>
 
       <button type="button" onclick="switchTab('training')" data-tab="training"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <span id="dot-training" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
         </svg>
@@ -136,7 +140,7 @@
       </button>
 
       <button type="button" onclick="switchTab('my')" data-tab="my"
-        class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
         </svg>
@@ -160,6 +164,8 @@
     // =========================================================================
     const STORAGE_KEY = 'good_shepherd_pwa_v8';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
+    // OneSignal 가입 후 발급받은 App ID를 여기에 입력하면 스마트폰 푸시 알림이 활성화됩니다.
+    const ONESIGNAL_APP_ID = '';
 
     function cloneDeep(obj) {
       return JSON.parse(JSON.stringify(obj));
@@ -434,6 +440,20 @@
       gasUrl: DEFAULT_SHEET_URL,
       currentUser: null,
       fontSize: 'normal',
+      notifications: {
+        dailyWord: true,
+        dailyTime: '07:00',
+        prayer: true,
+        news: true,
+        mokjang: true,
+        training: true
+      },
+      lastSeenCounts: {
+        prayer: 4,
+        news: 2,
+        mokjang: 2,
+        training: 3
+      },
       Reading_Logs: [
         { log_id: 'L1', user_id: 'U003', plan_id: 'P20261214', date: '2026-12-14', is_completed: true },
         { log_id: 'L2', user_id: 'U003', plan_id: 'P20261215', date: '2026-12-15', is_completed: true },
@@ -495,7 +515,6 @@
           like_count: 5, created_at: '어제'
         }
       ],
-      // 목장 소속 (user_id -> [mokjang_id])
       Mokjang_Memberships: {
         U003: ['MK1'],
         U004: ['MK1'],
@@ -519,7 +538,6 @@
           like_count: 5, created_at: '어제'
         }
       ],
-      // 신앙훈련 수강 현황 (user_id -> [course_id])
       Training_Enrollments: {
         U003: ['T_H1_GRP', 'T_H1_ONE'],
         U037: ['T_H1_GRP'],
@@ -560,15 +578,15 @@
       prayerFilter: 'all',
       prayerSearch: '',
       newsFilter: 'all',
-      mokjangSubTab: 'room', // 'guide' | 'room'
+      mokjangSubTab: 'room',
       selectedMokjangId: null,
-      mokjangRoomTab: 'notice', // 'notice' | 'life' | 'chat'
-      trainingSubTab: 'rooms', // 'guide' | 'my' | 'rooms'
+      mokjangRoomTab: 'notice',
+      trainingSubTab: 'rooms',
       selectedCourseId: null,
-      trainingRoomTab: 'notice', // 'notice' | 'task' | 'chat'
+      trainingRoomTab: 'notice',
       dirRoleFilter: 'all',
       dirSearch: '',
-      syncStatus: 'idle' // 'idle' | 'syncing' | 'synced' | 'offline'
+      syncStatus: 'idle'
     };
 
     function loadState() {
@@ -579,7 +597,9 @@
           return {
             ...cloneDeep(DEFAULT_DATA),
             ...parsed,
-            gasUrl: parsed.gasUrl !== undefined ? parsed.gasUrl : DEFAULT_SHEET_URL
+            gasUrl: parsed.gasUrl !== undefined ? parsed.gasUrl : DEFAULT_SHEET_URL,
+            notifications: { ...DEFAULT_DATA.notifications, ...(parsed.notifications || {}) },
+            lastSeenCounts: { ...DEFAULT_DATA.lastSeenCounts, ...(parsed.lastSeenCounts || {}) }
           };
         }
       } catch (e) {
@@ -599,7 +619,7 @@
     }
 
     // =========================================================================
-    // 2. 공통 유틸리티 (보안 이스케이프, 토스트, 모달, 글씨 크기, 권한 검사)
+    // 2. 공통 유틸리티 & 알림(빨간 점 · 캘린더 알람 · OneSignal 태그 연동)
     // =========================================================================
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
@@ -623,7 +643,7 @@
         el.style.opacity = '0';
         el.style.transition = 'opacity 0.25s';
         setTimeout(() => el.remove(), 250);
-      }, 2400);
+      }, 2600);
     }
 
     function openModal(html, allowBackdropClose = true) {
@@ -659,7 +679,6 @@
       if (ui.activeTab === 'my') render();
     }
 
-    // 공개 범위 열람 권한 검사 (전 가족에게 / 그룹 리더에게 / 목회자에게)
     function canViewVisibility(visibility, authorId) {
       const user = state.currentUser;
       if (!visibility || visibility === '전 가족에게' || visibility === '전체' || visibility === 'all') return true;
@@ -678,6 +697,137 @@
         return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">👥 그룹 리더에게</span>';
       }
       return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#3B4D7A] border border-blue-200">🌍 전 가족에게</span>';
+    }
+
+    function getVisibleCount(tab) {
+      const user = state.currentUser;
+      if (tab === 'prayer') return state.Prayers.filter(p => canViewVisibility(p.visibility, p.user_id)).length;
+      if (tab === 'news') return state.Family_News.filter(n => canViewVisibility(n.visibility, n.user_id)).length;
+      if (tab === 'mokjang') {
+        if (!user) return 0;
+        const myMks = getUserMokjangs();
+        return state.Mokjang_Posts.filter(p => user.role === 'pastor' || myMks.includes(p.mokjang_id)).length;
+      }
+      if (tab === 'training') {
+        if (!user) return 0;
+        const myCourses = getUserEnrollments();
+        return state.Training_Posts.filter(p => user.role === 'pastor' || myCourses.includes(p.course_id)).length;
+      }
+      return 0;
+    }
+
+    function updateNavDots() {
+      ['prayer', 'news', 'mokjang', 'training'].forEach(tab => {
+        const dot = document.getElementById('dot-' + tab);
+        if (!dot) return;
+        const enabled = state.notifications && state.notifications[tab];
+        const currentCount = getVisibleCount(tab);
+        const seenCount = (state.lastSeenCounts && state.lastSeenCounts[tab]) || 0;
+        if (enabled && currentCount > seenCount && ui.activeTab !== tab) {
+          dot.classList.remove('hidden');
+        } else {
+          dot.classList.add('hidden');
+        }
+      });
+    }
+
+    function toggleNotification(key) {
+      state.notifications[key] = !state.notifications[key];
+      saveState();
+      syncOneSignalTags();
+      const labels = {
+        dailyWord: '매일 말씀 알림',
+        prayer: '기도제목 새 글 알림',
+        news: '가족 소식 알림',
+        mokjang: '내 목장 알림',
+        training: '신앙훈련 알림'
+      };
+      showToast(`${labels[key]}: ${state.notifications[key] ? '켜짐 🔔' : '꺼짐 🔕'}`, 'info');
+      render();
+    }
+
+    function changeNotifyTime(val) {
+      state.notifications.dailyTime = val;
+      saveState();
+      syncOneSignalTags();
+      showToast(`매일 말씀 알림 시간이 ${val}로 설정되었습니다.`, 'info');
+    }
+
+    function downloadDailyBibleAlarm() {
+      const timeStr = (state.notifications && state.notifications.dailyTime) || '07:00';
+      const [hh, mm] = timeStr.split(':');
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const dtStart = `${y}${m}${d}T${hh}${mm}00`;
+      const endH = String((Number(hh) + 0)).padStart(2, '0');
+      const endM = String(Math.min(59, Number(mm) + 15)).padStart(2, '0');
+      const dtEnd = `${y}${m}${d}T${endH}${endM}00`;
+
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//GoodShepherdChurch//BibleApp//KO',
+        'BEGIN:VEVENT',
+        `UID:goodshepherd-daily-${Date.now()}@church`,
+        `DTSTART;TZID=Asia/Seoul:${dtStart}`,
+        `DTEND;TZID=Asia/Seoul:${dtEnd}`,
+        'RRULE:FREQ=DAILY',
+        'SUMMARY:[선한목자교회] 오늘의 말씀 읽기 & 묵상',
+        'DESCRIPTION:오늘의 말씀을 읽고 함께 묵상을 나눠요.\\n앱 열기: https://jyh2512.github.io/goodshepherd/',
+        'URL:https://jyh2512.github.io/goodshepherd/',
+        'BEGIN:VALARM',
+        'TRIGGER:PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:오늘의 말씀 묵상 시간입니다.',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '선한목자교회_매일말씀알람.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`매일 ${timeStr} 캘린더 알람 파일이 저장되었습니다. 열어서 '추가'를 눌러주세요!`);
+    }
+
+    function syncOneSignalTags() {
+      if (!ONESIGNAL_APP_ID || typeof window.OneSignalDeferred === 'undefined') return;
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        const n = state.notifications || {};
+        const u = state.currentUser || {};
+        await OneSignal.User.addTags({
+          notify_word: n.dailyWord ? '1' : '0',
+          notify_time: n.dailyTime || '07:00',
+          notify_prayer: n.prayer ? '1' : '0',
+          notify_news: n.news ? '1' : '0',
+          notify_mokjang: n.mokjang ? '1' : '0',
+          notify_training: n.training ? '1' : '0',
+          user_role: u.role || 'member',
+          user_id: u.user_id || ''
+        });
+      });
+    }
+
+    function requestPushPermission() {
+      if (!ONESIGNAL_APP_ID) {
+        showToast('OneSignal App ID를 연결하면 스마트폰 푸시 알림이 활성화됩니다.', 'info');
+        return;
+      }
+      if (typeof window.OneSignalDeferred !== 'undefined') {
+        window.OneSignalDeferred.push(async function(OneSignal) {
+          await OneSignal.Notifications.requestPermission();
+          syncOneSignalTags();
+          showToast('스마트폰 푸시 알림이 설정되었습니다! 🔔');
+        });
+      }
     }
 
     function updateHeaderBadges() {
@@ -874,7 +1024,7 @@
     }
 
     // =========================================================================
-    // 4. 간편 로그인 (68명 명부 매칭 + 권한별 빠른 체험)
+    // 4. 간편 로그인 (68명 명부 매칭 + 베타 테스트 8명 빠른 체험)
     // =========================================================================
     function openLoginModal(allowClose = true) {
       openModal(`
@@ -959,6 +1109,7 @@
       }
       state.currentUser = { ...found };
       saveState();
+      syncOneSignalTags();
       closeModal();
       showToast(`${found.name} (${found.title})님, 환영합니다!`);
       render();
@@ -969,6 +1120,7 @@
       if (!found) return;
       state.currentUser = { ...found };
       saveState();
+      syncOneSignalTags();
       closeModal();
       showToast(`${found.name} (${found.title}) 계정으로 입장했습니다.`);
       render();
@@ -979,6 +1131,10 @@
     // =========================================================================
     function switchTab(tab) {
       ui.activeTab = tab;
+      if (['prayer', 'news', 'mokjang', 'training'].includes(tab)) {
+        state.lastSeenCounts[tab] = getVisibleCount(tab);
+        saveState();
+      }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -987,10 +1143,11 @@
       updateHeaderBadges();
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.tab === ui.activeTab;
-        btn.className = `nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+        btn.className = `nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
           isActive ? 'text-[#3B4D7A] bg-blue-50/90' : 'text-slate-400 hover:text-slate-600'
         }`;
       });
+      updateNavDots();
 
       const main = document.getElementById('main-content');
       if (!main) return;
@@ -1127,7 +1284,6 @@
       });
 
       return `
-        <!-- 날짜 내비게이터 -->
         <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between">
           <button type="button" onclick="changePlanDay(-1)" ${ui.selectedPlanIdx === 0 ? 'disabled' : ''}
             class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold disabled:opacity-30 hover:bg-slate-200 transition">&lt;</button>
@@ -1142,7 +1298,6 @@
             class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold disabled:opacity-30 hover:bg-slate-200 transition">&gt;</button>
         </section>
 
-        <!-- 오늘의 말씀 본문 카드 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -1170,7 +1325,6 @@
           </button>
         </section>
 
-        <!-- 묵상 질문 카드 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900">💡 오늘의 묵상 질문</h3>
@@ -1189,7 +1343,6 @@
           </button>
         </section>
 
-        <!-- 함께 나누는 묵상 피드 -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between px-1">
             <h3 class="text-sm font-bold text-slate-800">함께 나누는 묵상 (${visibleQts.length})</h3>
@@ -1275,6 +1428,7 @@
         created_at: '방금 전'
       };
       state.Prayers.unshift(newPrayer);
+      state.lastSeenCounts.prayer = getVisibleCount('prayer');
       saveState();
       postToSheet('add_prayer', {
         prayer_id: newPrayer.prayer_id, user_id: user.user_id, group_id: 'ALL',
@@ -1474,6 +1628,7 @@
         created_at: '방금 전'
       };
       state.Family_News.unshift(newNews);
+      state.lastSeenCounts.news = getVisibleCount('news');
       saveState();
       postToSheet('add_news', {
         news_id: newNews.news_id, user_id: user.user_id, author_name: user.name,
@@ -1620,6 +1775,7 @@
         created_at: '방금 전'
       };
       state.Mokjang_Posts.unshift(newPost);
+      state.lastSeenCounts.mokjang = getVisibleCount('mokjang');
       saveState();
       postToSheet('add_mokjang_post', {
         post_id: newPost.post_id, mokjang_id: mokjangId, post_type: tab,
@@ -1634,7 +1790,6 @@
       const user = state.currentUser;
       const myMokjangs = getUserMokjangs();
 
-      // 목장 방 상세 화면
       if (ui.mokjangSubTab === 'room' && ui.selectedMokjangId) {
         const mk = MOKJANG_LIST.find(m => m.mokjang_id === ui.selectedMokjangId);
         const posts = state.Mokjang_Posts.filter(p => p.mokjang_id === ui.selectedMokjangId && p.tab === ui.mokjangRoomTab);
@@ -1727,7 +1882,7 @@
     }
 
     // =========================================================================
-    // 10. 탭 5: 공동체 신앙훈련 (훈련 안내 / 나의 훈련 / 신앙훈련반 — 질문하기 없음)
+    // 10. 탭 5: 공동체 신앙훈련 (훈련 안내 / 나의 훈련 / 신앙훈련반)
     // =========================================================================
     function getUserEnrollments() {
       if (!state.currentUser) return [];
@@ -1809,6 +1964,7 @@
         created_at: '방금 전'
       };
       state.Training_Posts.unshift(newPost);
+      state.lastSeenCounts.training = getVisibleCount('training');
       saveState();
       postToSheet('add_training_post', {
         post_id: newPost.post_id, group_id: courseId, week_num: newPost.week_num,
@@ -1832,7 +1988,6 @@
       const user = state.currentUser;
       const myCourses = getUserEnrollments();
 
-      // ③ 신앙훈련반 상세 화면
       if (ui.trainingSubTab === 'rooms' && ui.selectedCourseId) {
         const course = TRAINING_COURSES.find(c => c.course_id === ui.selectedCourseId);
         const posts = state.Training_Posts.filter(p => p.course_id === ui.selectedCourseId && p.tab === ui.trainingRoomTab);
@@ -1990,7 +2145,7 @@
     }
 
     // =========================================================================
-    // 11. 탭 6: 내기록 (통독 캘린더 · 68명 가족 명부 · 구글 시트 연동 설정)
+    // 11. 탭 6: 내기록 (통독 캘린더 · 알림 설정 · 68명 가족 명부 · 시트 연동)
     // =========================================================================
     function jumpToPlan(idx) {
       ui.selectedPlanIdx = idx;
@@ -2037,6 +2192,22 @@
       openModal(renderDirContent());
     }
 
+    function renderNotifyToggleRow(key, title, desc) {
+      const on = !!(state.notifications && state.notifications[key]);
+      return `
+        <div class="flex items-center justify-between gap-3 py-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800">${title}</p>
+            <p class="text-[11px] text-slate-400">${desc}</p>
+          </div>
+          <button type="button" onclick="toggleNotification('${key}')" aria-pressed="${on}"
+            class="w-11 h-6 rounded-full p-0.5 transition shrink-0 ${on ? 'bg-[#3B4D7A]' : 'bg-slate-300'}">
+            <span class="block w-5 h-5 rounded-full bg-white shadow transform transition ${on ? 'translate-x-5' : 'translate-x-0'}"></span>
+          </button>
+        </div>
+      `;
+    }
+
     function renderMyTab() {
       const user = state.currentUser;
       const doneDates = new Set(
@@ -2048,6 +2219,7 @@
       const myQtCount = user ? state.Meditations.filter(m => m.user_id === user.user_id).length : 0;
       const myPrayerCount = user ? state.Prayers.filter(p => p.user_id === user.user_id).length : 0;
       const myNewsCount = user ? state.Family_News.filter(n => n.user_id === user.user_id).length : 0;
+      const n = state.notifications || DEFAULT_DATA.notifications;
 
       return `
         <!-- 프로필 카드 -->
@@ -2061,6 +2233,44 @@
           </div>
           <button type="button" onclick="openLoginModal(true)"
             class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200">계정 전환</button>
+        </section>
+
+        <!-- 알림 설정 카드 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">🔔 알림 설정</h3>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ONESIGNAL_APP_ID ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#3B4D7A]'}">
+              ${ONESIGNAL_APP_ID ? '푸시 연동됨' : '앱 알림 + 캘린더'}
+            </span>
+          </div>
+
+          <button type="button" onclick="requestPushPermission()"
+            class="w-full py-2.5 rounded-xl bg-[#3B4D7A] text-white font-bold text-xs hover:bg-[#2F3E64] active:scale-[0.99] transition">
+            🔔 스마트폰 푸시 알림 허용하기
+          </button>
+
+          <div class="divide-y divide-slate-100">
+            <div class="py-2 space-y-2">
+              ${renderNotifyToggleRow('dailyWord', '매일 말씀 묵상 알림', '선택한 시간에 오늘의 말씀을 알려드립니다.')}
+              ${n.dailyWord ? `
+                <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl">
+                  <select onchange="changeNotifyTime(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                    ${['06:00','07:00','08:00','09:00','12:00','21:00','22:00'].map(t => `
+                      <option value="${t}" ${n.dailyTime === t ? 'selected' : ''}>매일 ${t}</option>
+                    `).join('')}
+                  </select>
+                  <button type="button" onclick="downloadDailyBibleAlarm()"
+                    class="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-50 text-[#3B4D7A] border border-blue-200 text-[11px] font-bold hover:bg-blue-100">
+                    📅 휴대폰 매일 알람 등록
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+            ${renderNotifyToggleRow('prayer', '기도제목 새 글 알림', '함께 기도할 새 제목이 올라올 때 표시')}
+            ${renderNotifyToggleRow('news', '가족 소식 알림', '교회 공지 및 가족 소식 등록 시 표시')}
+            ${renderNotifyToggleRow('mokjang', '내 목장 새 글 알림', '참여 중인 목장 방에 새 글이 올라올 때')}
+            ${renderNotifyToggleRow('training', '신앙훈련 공지·과제 알림', '수강 중인 훈련반 공지 및 과제 등록 시')}
+          </div>
         </section>
 
         <!-- 18일 묵상 통독 현황 & 미니 캘린더 -->
@@ -2195,7 +2405,7 @@
 
   <!-- PWA 서비스 워커 등록 -->
   <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !ONESIGNAL_APP_ID) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
           .catch((err) => console.warn('SW 등록 실패:', err));
