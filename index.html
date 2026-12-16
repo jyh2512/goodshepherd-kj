@@ -55,7 +55,8 @@
       animation: slideUp 0.2s ease-out forwards;
     }
   </style>
-<!-- OneSignal 웹 푸시 SDK -->
+
+  <!-- OneSignal 웹 푸시 SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -177,7 +178,6 @@
     // =========================================================================
     const STORAGE_KEY = 'good_shepherd_pwa_v8';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
-    // OneSignal 가입 후 발급받은 App ID를 여기에 입력하면 스마트폰 푸시 알림이 활성화됩니다.
     const ONESIGNAL_APP_ID = 'd991fceb-c4bb-4d2a-a471-ee31b39f491b';
 
     function cloneDeep(obj) {
@@ -692,10 +692,14 @@
       if (ui.activeTab === 'my') render();
     }
 
+    // 공개 범위 열람 권한 검사 (전 가족에게 / 그룹 리더에게 / 목회자에게 / 나만보기)
     function canViewVisibility(visibility, authorId) {
       const user = state.currentUser;
       if (!visibility || visibility === '전 가족에게' || visibility === '전체' || visibility === 'all') return true;
       if (!user) return false;
+      if (visibility === '나만보기' || visibility === 'private') {
+        return user.user_id === authorId;
+      }
       if (user.user_id === authorId) return true;
       if (user.role === 'pastor') return true;
       if ((visibility === '그룹 리더에게' || visibility === 'leader') && user.role === 'leader') return true;
@@ -703,6 +707,9 @@
     }
 
     function visibilityBadge(vis) {
+      if (vis === '나만보기' || vis === 'private') {
+        return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">👤 나만보기</span>';
+      }
       if (vis === '목회자에게' || vis === 'pastor') {
         return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">🔒 목회자에게</span>';
       }
@@ -774,7 +781,7 @@
       const m = String(now.getMonth() + 1).padStart(2, '0');
       const d = String(now.getDate()).padStart(2, '0');
       const dtStart = `${y}${m}${d}T${hh}${mm}00`;
-      const endH = String((Number(hh) + 0)).padStart(2, '0');
+      const endH = String(Number(hh)).padStart(2, '0');
       const endM = String(Math.min(59, Number(mm) + 15)).padStart(2, '0');
       const dtEnd = `${y}${m}${d}T${endH}${endM}00`;
 
@@ -1238,6 +1245,7 @@
                 <option value="전 가족에게">🌍 전 가족에게</option>
                 <option value="그룹 리더에게">👥 그룹 리더에게</option>
                 <option value="목회자에게">🔒 목회자에게</option>
+                <option value="나만보기">👤 나만보기</option>
               </select>
             </div>
             <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">묵상 등록하기</button>
@@ -1396,7 +1404,7 @@
     }
 
     // =========================================================================
-    // 7. 탭 2: 기도 (3단계 공개 범위 권한 제어 + 응답 간증)
+    // 7. 탭 2: 기도 (4단계 공개 범위 권한 제어 + 응답 간증)
     // =========================================================================
     function openAddPrayerModal() {
       openModal(`
@@ -1412,6 +1420,7 @@
                 <option value="전 가족에게">🌍 전 가족에게 (모든 성도 열람)</option>
                 <option value="그룹 리더에게">👥 그룹 리더에게 (목회자 + 리더만 열람)</option>
                 <option value="목회자에게">🔒 목회자에게 (담임목사님만 열람)</option>
+                <option value="나만보기">👤 나만보기 (본인만 열람)</option>
               </select>
             </div>
             <div>
@@ -1496,7 +1505,7 @@
       const list = state.Prayers.filter(p => {
         if (!canViewVisibility(p.visibility, p.user_id)) return false;
         if (ui.prayerFilter === 'answered' && p.status !== '응답됨') return false;
-        if (['전 가족에게', '그룹 리더에게', '목회자에게'].includes(ui.prayerFilter) && p.visibility !== ui.prayerFilter) return false;
+        if (['전 가족에게', '그룹 리더에게', '목회자에게', '나만보기'].includes(ui.prayerFilter) && p.visibility !== ui.prayerFilter) return false;
         if (ui.prayerSearch) {
           const q = ui.prayerSearch.toLowerCase();
           if (!p.content.toLowerCase().includes(q) && !p.user_name.toLowerCase().includes(q)) return false;
@@ -1509,6 +1518,7 @@
         { id: '전 가족에게', label: '🌍 전 가족' },
         { id: '그룹 리더에게', label: '👥 리더' },
         { id: '목회자에게', label: '🔒 목회자' },
+        { id: '나만보기', label: '👤 나만보기' },
         { id: 'answered', label: '★ 응답됨' }
       ];
 
@@ -1580,7 +1590,7 @@
     }
 
     // =========================================================================
-    // 8. 탭 3: 가족소식 (기도와 동일한 3단계 공개 범위)
+    // 8. 탭 3: 가족소식 (기도와 동일한 4단계 공개 범위)
     // =========================================================================
     function openAddNewsModal() {
       openModal(`
@@ -1606,6 +1616,7 @@
                   <option value="전 가족에게">🌍 전 가족에게</option>
                   <option value="그룹 리더에게">👥 그룹 리더에게</option>
                   <option value="목회자에게">🔒 목회자에게</option>
+                  <option value="나만보기">👤 나만보기</option>
                 </select>
               </div>
             </div>
@@ -1672,7 +1683,8 @@
         { id: 'all', label: '전체' },
         { id: '전 가족에게', label: '🌍 전 가족' },
         { id: '그룹 리더에게', label: '👥 리더' },
-        { id: '목회자에게', label: '🔒 목회자' }
+        { id: '목회자에게', label: '🔒 목회자' },
+        { id: '나만보기', label: '👤 나만보기' }
       ];
 
       return `
@@ -2416,7 +2428,7 @@
     };
   </script>
 
-  <!-- PWA 서비스 워커 등록 -->
+  <!-- PWA 서비스 워커 등록 (OneSignal 미사용 시 기본 sw.js 사용) -->
   <script>
     if ('serviceWorker' in navigator && !ONESIGNAL_APP_ID) {
       window.addEventListener('load', () => {
