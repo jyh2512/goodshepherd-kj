@@ -707,6 +707,9 @@
     }
 
     function visibilityBadge(vis) {
+      function isAuthor(authorId) {
+  return !!(state.currentUser && String(state.currentUser.user_id) === String(authorId));
+}
       if (vis === '나만보기' || vis === 'private') {
         return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">👤 나만보기</span>';
       }
@@ -1281,7 +1284,71 @@
       showToast('묵상이 등록되었습니다!');
       render();
     }
+function openEditMeditationModal(qtId) {
+      const m = state.Meditations.find(x => x.qt_id === qtId);
+      if (!m || !isAuthor(m.user_id)) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">✏️ 묵상 수정하기</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
+          </div>
+          <form onsubmit="handleEditMeditation(event, '${m.qt_id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">와닿은 구절</label>
+              <input id="edit-qt-verse" type="text" required value="${escapeHtml(m.verse_pick)}"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">묵상 내용</label>
+              <textarea id="edit-qt-reflection" rows="3" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]">${escapeHtml(m.reflection)}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">오늘의 적용 1가지</label>
+              <input id="edit-qt-application" type="text" required value="${escapeHtml(m.application)}"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">공개 범위</label>
+              <select id="edit-qt-visibility" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                ${['전 가족에게','그룹 리더에게','목회자에게','나만보기'].map(v => `<option value="${v}" ${m.visibility === v ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
+          </form>
+        </div>
+      `);
+    }
 
+    function handleEditMeditation(e, qtId) {
+      e.preventDefault();
+      const m = state.Meditations.find(x => x.qt_id === qtId);
+      if (!m || !isAuthor(m.user_id)) return;
+      m.verse_pick = document.getElementById('edit-qt-verse').value.trim();
+      m.reflection = document.getElementById('edit-qt-reflection').value.trim();
+      m.application = document.getElementById('edit-qt-application').value.trim();
+      m.visibility = document.getElementById('edit-qt-visibility').value;
+      saveState();
+      postToSheet('update_meditation', {
+        qt_id: m.qt_id, user_id: state.currentUser.user_id,
+        verse_pick: m.verse_pick, reflection: m.reflection, application: m.application, visibility: m.visibility
+      });
+      closeModal();
+      showToast('묵상이 수정되었습니다.');
+      render();
+    }
+
+    function deleteMeditation(qtId) {
+      const m = state.Meditations.find(x => x.qt_id === qtId);
+      if (!m || !isAuthor(m.user_id)) return;
+      if (!confirm('이 묵상 글을 삭제하시겠습니까?')) return;
+      state.Meditations = state.Meditations.filter(x => x.qt_id !== qtId);
+      saveState();
+      postToSheet('delete_meditation', { qt_id: qtId, user_id: state.currentUser.user_id });
+      showToast('묵상이 삭제되었습니다.', 'info');
+      render();
+    }
     function likeMeditation(qtId) {
       const target = state.Meditations.find(m => m.qt_id === qtId);
       if (target) {
@@ -1391,7 +1458,13 @@
               <p class="text-xs font-bold text-[#3B4D7A] bg-blue-50/70 px-2.5 py-1.5 rounded-lg">📖 ${escapeHtml(m.verse_pick)}</p>
               <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(m.reflection)}</p>
               <p class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg">✅ 적용: ${escapeHtml(m.application)}</p>
-              <div class="pt-1 flex justify-end">
+             <div class="pt-1 flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  ${isAuthor(m.user_id) ? `
+                    <button type="button" onclick="openEditMeditationModal('${m.qt_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                    <button type="button" onclick="deleteMeditation('${m.qt_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                  ` : ''}
+                </div>
                 <button type="button" onclick="likeMeditation('${m.qt_id}')"
                   class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 active:scale-95 transition">
                   ♥ 아멘 ${m.amen_count || 0}
@@ -1460,7 +1533,60 @@
       showToast('기도제목이 등록되었습니다.');
       render();
     }
+function openEditPrayerModal(prayerId) {
+      const p = state.Prayers.find(x => x.prayer_id === prayerId);
+      if (!p || !isAuthor(p.user_id)) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">✏️ 기도제목 수정하기</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
+          </div>
+          <form onsubmit="handleEditPrayer(event, '${p.prayer_id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">공개 범위 선택</label>
+              <select id="edit-prayer-vis" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                ${['전 가족에게','그룹 리더에게','목회자에게','나만보기'].map(v => `<option value="${v}" ${p.visibility === v ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">기도제목</label>
+              <textarea id="edit-prayer-content" rows="4" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]">${escapeHtml(p.content)}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
+          </form>
+        </div>
+      `);
+    }
 
+    function handleEditPrayer(e, prayerId) {
+      e.preventDefault();
+      const p = state.Prayers.find(x => x.prayer_id === prayerId);
+      if (!p || !isAuthor(p.user_id)) return;
+      p.visibility = document.getElementById('edit-prayer-vis').value;
+      p.content = document.getElementById('edit-prayer-content').value.trim();
+      saveState();
+      postToSheet('update_prayer', {
+        prayer_id: p.prayer_id, user_id: state.currentUser.user_id,
+        content: p.content, visibility: p.visibility
+      });
+      closeModal();
+      showToast('기도제목이 수정되었습니다.');
+      render();
+    }
+
+    function deletePrayer(prayerId) {
+      const p = state.Prayers.find(x => x.prayer_id === prayerId);
+      if (!p || !isAuthor(p.user_id)) return;
+      if (!confirm('이 기도제목을 삭제하시겠습니까?')) return;
+      state.Prayers = state.Prayers.filter(x => x.prayer_id !== prayerId);
+      state.lastSeenCounts.prayer = getVisibleCount('prayer');
+      saveState();
+      postToSheet('delete_prayer', { prayer_id: prayerId, user_id: state.currentUser.user_id });
+      showToast('기도제목이 삭제되었습니다.', 'info');
+      render();
+    }
     function prayTogether(prayerId) {
       const p = state.Prayers.find(x => x.prayer_id === prayerId);
       if (p) {
@@ -1573,15 +1699,21 @@
                 </div>
               ` : ''}
 
-              <div class="pt-1 flex items-center justify-between">
+              <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
                 <button type="button" onclick="prayTogether('${p.prayer_id}')"
                   class="text-xs font-bold px-3.5 py-2 rounded-xl bg-blue-50 text-[#3B4D7A] hover:bg-blue-100 active:scale-95 transition">
                   🙏 함께 기도했어요 ${p.pray_count || 0}
                 </button>
-                ${(p.status !== '응답됨' && user && (user.user_id === p.user_id || user.role === 'pastor')) ? `
-                  <button type="button" onclick="openAnswerPrayerModal('${p.prayer_id}')"
-                    class="text-[11px] font-bold text-emerald-700 hover:underline">응답 기록하기</button>
-                ` : ''}
+                <div class="flex items-center gap-1.5">
+                  ${isAuthor(p.user_id) ? `
+                    <button type="button" onclick="openEditPrayerModal('${p.prayer_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                    <button type="button" onclick="deletePrayer('${p.prayer_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                  ` : ''}
+                  ${(p.status !== '응답됨' && user && (user.user_id === p.user_id || user.role === 'pastor')) ? `
+                    <button type="button" onclick="openAnswerPrayerModal('${p.prayer_id}')"
+                      class="text-[11px] font-bold text-emerald-700 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100">응답 기록</button>
+                  ` : ''}
+                </div>
               </div>
             </article>
           `).join('')}
@@ -1662,7 +1794,75 @@
       showToast('가족 소식이 등록되었습니다!');
       render();
     }
+function openEditNewsModal(newsId) {
+      const n = state.Family_News.find(x => x.news_id === newsId);
+      if (!n || !isAuthor(n.user_id)) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">✏️ 가족 소식 수정하기</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
+          </div>
+          <form onsubmit="handleEditNews(event, '${n.news_id}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">분류</label>
+                <select id="edit-news-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${['안부·일상','감사·축하','교회 소식','도움·요청'].map(c => `<option value="${c}" ${n.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">공개 범위</label>
+                <select id="edit-news-vis" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${['전 가족에게','그룹 리더에게','목회자에게','나만보기'].map(v => `<option value="${v}" ${n.visibility === v ? 'selected' : ''}>${v}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">제목</label>
+              <input id="edit-news-title" type="text" required value="${escapeHtml(n.title)}"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">내용</label>
+              <textarea id="edit-news-content" rows="4" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]">${escapeHtml(n.content)}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
+          </form>
+        </div>
+      `);
+    }
 
+    function handleEditNews(e, newsId) {
+      e.preventDefault();
+      const n = state.Family_News.find(x => x.news_id === newsId);
+      if (!n || !isAuthor(n.user_id)) return;
+      n.category = document.getElementById('edit-news-cat').value;
+      n.visibility = document.getElementById('edit-news-vis').value;
+      n.title = document.getElementById('edit-news-title').value.trim();
+      n.content = document.getElementById('edit-news-content').value.trim();
+      saveState();
+      postToSheet('update_news', {
+        news_id: n.news_id, user_id: state.currentUser.user_id,
+        category: n.category, title: n.title, content: n.content, visibility: n.visibility
+      });
+      closeModal();
+      showToast('가족 소식이 수정되었습니다.');
+      render();
+    }
+
+    function deleteNews(newsId) {
+      const n = state.Family_News.find(x => x.news_id === newsId);
+      if (!n || !isAuthor(n.user_id)) return;
+      if (!confirm('이 소식 글을 삭제하시겠습니까?')) return;
+      state.Family_News = state.Family_News.filter(x => x.news_id !== newsId);
+      state.lastSeenCounts.news = getVisibleCount('news');
+      saveState();
+      postToSheet('delete_news', { news_id: newsId, user_id: state.currentUser.user_id });
+      showToast('가족 소식이 삭제되었습니다.', 'info');
+      render();
+    }
     function likeNews(newsId) {
       const n = state.Family_News.find(x => x.news_id === newsId);
       if (n) {
@@ -1717,10 +1917,16 @@
               </div>
               <h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>
               <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(n.content)}</p>
-              <div class="pt-1 flex items-center justify-between">
+              <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
                 <span class="text-[11px] text-slate-400">${escapeHtml(n.user_name)} (${escapeHtml(n.user_title)}) · ${escapeHtml(n.created_at)}</span>
-                <button type="button" onclick="likeNews('${n.news_id}')"
-                  class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100">♥ 공감 ${n.like_count || 0}</button>
+                <div class="flex items-center gap-1.5">
+                  ${isAuthor(n.user_id) ? `
+                    <button type="button" onclick="openEditNewsModal('${n.news_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                    <button type="button" onclick="deleteNews('${n.news_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                  ` : ''}
+                  <button type="button" onclick="likeNews('${n.news_id}')"
+                    class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100">♥ 공감 ${n.like_count || 0}</button>
+                </div>
               </div>
             </article>
           `).join('')}
@@ -1809,7 +2015,53 @@
       showToast('목장 방에 글이 등록되었습니다!');
       render();
     }
+function openEditMokjangPostModal(postId) {
+      const p = state.Mokjang_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">✏️ 목장 글 수정하기</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
+          </div>
+          <form onsubmit="handleEditMokjangPost(event, '${p.post_id}')" class="space-y-3">
+            <input id="edit-mk-title" type="text" required value="${escapeHtml(p.title)}"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
+            <textarea id="edit-mk-content" rows="4" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none">${escapeHtml(p.content)}</textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
+          </form>
+        </div>
+      `);
+    }
 
+    function handleEditMokjangPost(e, postId) {
+      e.preventDefault();
+      const p = state.Mokjang_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      p.title = document.getElementById('edit-mk-title').value.trim();
+      p.content = document.getElementById('edit-mk-content').value.trim();
+      saveState();
+      postToSheet('update_mokjang_post', {
+        post_id: p.post_id, user_id: state.currentUser.user_id,
+        title: p.title, content: p.content
+      });
+      closeModal();
+      showToast('목장 글이 수정되었습니다.');
+      render();
+    }
+
+    function deleteMokjangPost(postId) {
+      const p = state.Mokjang_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      if (!confirm('이 목장 글을 삭제하시겠습니까?')) return;
+      state.Mokjang_Posts = state.Mokjang_Posts.filter(x => x.post_id !== postId);
+      state.lastSeenCounts.mokjang = getVisibleCount('mokjang');
+      saveState();
+      postToSheet('delete_mokjang_post', { post_id: postId, user_id: state.currentUser.user_id });
+      showToast('목장 글이 삭제되었습니다.', 'info');
+      render();
+    }
     function renderMokjangTab() {
       const user = state.currentUser;
       const myMokjangs = getUserMokjangs();
@@ -1882,6 +2134,12 @@
                     class="w-full py-2.5 rounded-xl text-xs font-bold ${joined ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#3B4D7A] text-white'}">
                     ${joined ? '✓ 참여 중 (클릭 시 취소)' : '+ 이 목장 참여하기'}
                   </button>
+                  ${isAuthor(p.user_id) ? `
+                  <div class="pt-1 flex justify-end gap-1.5">
+                    <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                    <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                  </div>
+                ` : ''}
                 </article>
               `;
             }
@@ -1998,7 +2256,66 @@
       showToast(`${postKind}이(가) 신앙훈련반에 등록되었습니다!`);
       render();
     }
+function openEditTrainingPostModal(postId) {
+      const p = state.Training_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">✏️ ${escapeHtml(p.post_kind)} 수정하기</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
+          </div>
+          <form onsubmit="handleEditTrainingPost(event, '${p.post_id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">주차</label>
+              <select id="edit-tr-week" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                ${[1,2,3,4,5,6,7,8,9,10,11,12].map(w => `<option value="${w}" ${Number(p.week_num) === w ? 'selected' : ''}>${w}주차</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">제목</label>
+              <input id="edit-tr-title" type="text" required value="${escapeHtml(p.title)}"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">내용</label>
+              <textarea id="edit-tr-content" rows="4" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none">${escapeHtml(p.content)}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
+          </form>
+        </div>
+      `);
+    }
 
+    function handleEditTrainingPost(e, postId) {
+      e.preventDefault();
+      const p = state.Training_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      p.week_num = Number(document.getElementById('edit-tr-week').value);
+      p.title = document.getElementById('edit-tr-title').value.trim();
+      p.content = document.getElementById('edit-tr-content').value.trim();
+      saveState();
+      postToSheet('update_training_post', {
+        post_id: p.post_id, user_id: state.currentUser.user_id,
+        week_num: p.week_num, title: p.title, content: p.content
+      });
+      closeModal();
+      showToast('신앙훈련 글이 수정되었습니다.');
+      render();
+    }
+
+    function deleteTrainingPost(postId) {
+      const p = state.Training_Posts.find(x => x.post_id === postId);
+      if (!p || !isAuthor(p.user_id)) return;
+      if (!confirm('이 신앙훈련 글을 삭제하시겠습니까?')) return;
+      state.Training_Posts = state.Training_Posts.filter(x => x.post_id !== postId);
+      state.lastSeenCounts.training = getVisibleCount('training');
+      saveState();
+      postToSheet('delete_training_post', { post_id: postId, user_id: state.currentUser.user_id });
+      showToast('신앙훈련 글이 삭제되었습니다.', 'info');
+      render();
+    }
     function likeTrainingPost(postId) {
       const p = state.Training_Posts.find(x => x.post_id === postId);
       if (p) {
@@ -2064,10 +2381,16 @@
                 </div>
                 <h4 class="text-sm font-bold text-slate-900">${escapeHtml(p.title)}</h4>
                 <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
-                <div class="pt-1 flex items-center justify-between">
+              <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
                   <span class="text-[11px] text-slate-400">${escapeHtml(p.user_name)} (${escapeHtml(p.user_title)})</span>
-                  <button type="button" onclick="likeTrainingPost('${p.post_id}')"
-                    class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600">♥ 응원 ${p.like_count || 0}</button>
+                  <div class="flex items-center gap-1.5">
+                    ${isAuthor(p.user_id) ? `
+                      <button type="button" onclick="openEditTrainingPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                      <button type="button" onclick="deleteTrainingPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                    ` : ''}
+                    <button type="button" onclick="likeTrainingPost('${p.post_id}')"
+                      class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600">♥ 응원 ${p.like_count || 0}</button>
+                  </div>
                 </div>
               </article>
             `).join('')}
