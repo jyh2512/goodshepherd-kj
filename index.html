@@ -870,7 +870,29 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data.status !== 'ok') throw new Error(data.message || '시트 응답 오류');
-
+if (Array.isArray(data.users) && data.users.length > 0) {
+      const sheetUsers = data.users
+        .filter(u => u.user_id && u.name)
+        .map(u => ({
+          id: String(u.user_id).trim(),
+          name: String(u.name).trim(),
+          phoneLast4: String(u.phone_last4 || '').trim().padStart(4, '0'),
+          groupId: String(u.group_id || 'ALL').trim(),
+          role: String(u.role || 'member').trim()
+        }));
+      if (sheetUsers.length > 0) {
+        CHURCH_USERS.splice(0, CHURCH_USERS.length, ...sheetUsers);
+        if (state.currentUser) {
+          const freshMe = CHURCH_USERS.find(u => u.id === state.currentUser.user_id);
+          if (freshMe) {
+            state.currentUser.name = freshMe.name;
+            state.currentUser.phone_last4 = freshMe.phoneLast4;
+            state.currentUser.group_id = freshMe.groupId;
+            state.currentUser.role = freshMe.role;
+          }
+        }
+      }
+    }
         if (Array.isArray(data.readingLogs) && data.readingLogs.length > 0) {
           const mappedLogs = data.readingLogs.map(r => ({
             log_id: String(r.log_id || ('L' + r.user_id + r.date)),
