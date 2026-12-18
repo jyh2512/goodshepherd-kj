@@ -1006,12 +1006,13 @@ if (Array.isArray(data.users) && data.users.length > 0) {
 
         ui.syncStatus = 'synced';
         saveState();
-        const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const todayPlan = (state.Daily_Plans || state.plans || []).find(p => String(p.date || '').slice(0, 10) === kstToday);
-if (todayPlan) {
-  if ('selectedDate' in state) state.selectedDate = kstToday;
-  if ('currentDate' in state) state.currentDate = kstToday;
-  if ('activePlanId' in state) state.activePlanId = todayPlan.plan_id;
+       const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
+  ? state.Daily_Plans
+  : DEFAULT_PLANS;
+const todayIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
+if (todayIdx >= 0) {
+  ui.selectedPlanIdx = todayIdx;
 }
         render();
         if (showNotice) showToast('구글 시트와 실시간 동기화가 완료되었습니다! ✓');
