@@ -722,6 +722,9 @@
     function toggleNotification(key) {
       state.notifications[key] = !state.notifications[key];
       saveState();
+      if (state.notifications?.[key] && typeof requestAndTestNotification === 'function') {
+  requestAndTestNotification();
+}
       syncOneSignalTags();
       const labels = {
         dailyWord: '매일 말씀 알림',
@@ -734,12 +737,15 @@
       render();
     }
 
-    function changeNotifyTime(val) {
-      state.notifications.dailyTime = val;
-      saveState();
-      syncOneSignalTags();
-      showToast(`매일 말씀 알림 시간이 ${val}로 설정되었습니다.`, 'info');
-    }
+function changeNotifyTime(val) {
+  state.notifications.dailyTime = val;
+  saveState();
+  syncOneSignalTags();
+  showToast(`매일 말씀 알림 시간이 ${val}로 설정되었습니다.`, 'info');
+  if (typeof requestAndTestNotification === 'function') {
+    requestAndTestNotification('선한목자교회 말씀·묵상', `매일 ${val} 알림이 설정되었습니다.`);
+  }
+}
 
     function downloadDailyBibleAlarm() {
       const timeStr = (state.notifications && state.notifications.dailyTime) || '07:00';
@@ -2760,7 +2766,31 @@ function openEditTrainingPostModal(postId) {
       showToast('데이터가 초기화되었습니다.', 'info');
       render();
     }
-
+async function requestAndTestNotification(title = '선한목자교회 말씀·묵상', body = '브라우저 알림이 정상 연결되었습니다.') {
+  if (!('Notification' in window)) {
+    showToast('이 브라우저는 알림을 지원하지 않습니다.', 'info');
+    return false;
+  }
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    permission = await Notification.requestPermission();
+  }
+  if (permission !== 'granted') {
+    showToast('브라우저 주소창 왼쪽에서 알림 권한을 허용해 주세요.', 'info');
+    return false;
+  }
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (reg && typeof reg.showNotification === 'function') {
+    await reg.showNotification(title, {
+      body,
+      tag: 'goodshepherd-daily-qt',
+      renotify: true
+    });
+  } else {
+    new Notification(title, { body });
+  }
+  return true;
+}
     // =========================================================================
     // 12. 앱 초기화
     // =========================================================================
