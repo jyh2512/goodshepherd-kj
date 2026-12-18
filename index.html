@@ -1221,7 +1221,13 @@ if (targetIdx >= 0) {
 
     function toggleReadingComplete(planId, dateStr) {
       const user = state.currentUser || CHURCH_USERS[2];
-      const existing = state.Reading_Logs.find(l => l.user_id === user.user_id && l.date === dateStr);
+      const normD = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+const existing = state.Reading_Logs.find(
+  (l) =>
+    String(l.user_id || '').trim() === String(user.user_id || '').trim() &&
+    (String(l.plan_id || '').trim() === String(planId || '').trim() ||
+      (normD(dateStr) && normD(l.date) === normD(dateStr)))
+);
       let done = true;
       let logId = 'L' + Date.now();
       if (existing) {
