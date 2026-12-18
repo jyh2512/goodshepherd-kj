@@ -1364,9 +1364,25 @@ function openEditMeditationModal(qtId) {
     }
 
     function renderTodayTab() {
-      const plan = DEFAULT_PLANS[ui.selectedPlanIdx];
-      const user = state.currentUser;
-      const isDone = user && state.Reading_Logs.some(l => l.user_id === user.user_id && l.date === plan.date && l.is_completed);
+      const plan = (Array.isArray(state.Daily_Plans) && state.Daily_Plans[ui.selectedPlanIdx])
+  ? state.Daily_Plans[ui.selectedPlanIdx]
+  : DEFAULT_PLANS[ui.selectedPlanIdx];
+const user = state.currentUser;
+const normDate = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+const targetPlanDigits = normDate(plan.date);
+const latestLog = [...(state.Reading_Logs || [])]
+  .reverse()
+  .find(
+    (l) =>
+      String(l.user_id || '').trim() === String(user?.user_id || '').trim() &&
+      (String(l.plan_id || '').trim() === String(plan.plan_id || '').trim() ||
+        (targetPlanDigits && normDate(l.date) === targetPlanDigits))
+  );
+const isDone = Boolean(
+  latestLog &&
+    (latestLog.is_completed === true ||
+      String(latestLog.is_completed).trim().toUpperCase() === 'TRUE')
+);
 
       const visibleQts = state.Meditations.filter(m => {
         if (m.plan_id !== plan.plan_id) return false;
