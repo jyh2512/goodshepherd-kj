@@ -907,15 +907,38 @@ if (Array.isArray(data.users) && data.users.length > 0) {
             date: String(r.date || '').slice(0, 10),
             is_completed: r.is_completed === true || String(r.is_completed).toUpperCase() === 'TRUE'
           }));
-         const mergedLogs = mergeById(state.Reading_Logs, mappedLogs, 'log_id');
+         const normD = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+const isTrueLog = (l) =>
+  l && (l.is_completed === true || String(l.is_completed).trim().toUpperCase() === 'TRUE');
+
+const prevLogs = Array.isArray(state.Reading_Logs) ? state.Reading_Logs : [];
+const mergedLogs = mergeById(prevLogs, mappedLogs, 'log_id');
 const dedupMap = new Map();
-mergedLogs.forEach((l) => {
-  const k = `${String(l.user_id || '')}_${String(l.plan_id || '')}_${String(l.date || '').slice(0, 10)}`;
+
+const putLog = (l) => {
+  if (!l) return;
+  const uid = String(l.user_id || '').trim();
+  const pid = String(l.plan_id || '').trim();
+  const dk = normD(l.date);
+  const k = `${uid}|${pid || dk}`;
+  if (!k || k === '|') return;
   const prev = dedupMap.get(k);
-  if (!prev || String(l.log_id || '') >= String(prev.log_id || '')) {
+  if (!prev) {
+    dedupMap.set(k, l);
+    return;
+  }
+  if (isTrueLog(l) && !isTrueLog(prev)) {
+    dedupMap.set(k, l);
+  } else if (isTrueLog(l) === isTrueLog(prev) && String(l.log_id || '') >= String(prev.log_id || '')) {
     dedupMap.set(k, l);
   }
+};
+
+mergedLogs.forEach(putLog);
+prevLogs.forEach((l) => {
+  if (isTrueLog(l)) putLog(l);
 });
+
 state.Reading_Logs = Array.from(dedupMap.values());
         }
 
