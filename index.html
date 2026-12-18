@@ -901,7 +901,16 @@ if (Array.isArray(data.users) && data.users.length > 0) {
             date: String(r.date || '').slice(0, 10),
             is_completed: r.is_completed === true || String(r.is_completed).toUpperCase() === 'TRUE'
           }));
-          state.Reading_Logs = mergeById(state.Reading_Logs, mappedLogs, 'log_id');
+         const mergedLogs = mergeById(state.Reading_Logs, mappedLogs, 'log_id');
+const dedupMap = new Map();
+mergedLogs.forEach((l) => {
+  const k = `${String(l.user_id || '')}_${String(l.plan_id || '')}_${String(l.date || '').slice(0, 10)}`;
+  const prev = dedupMap.get(k);
+  if (!prev || String(l.log_id || '') >= String(prev.log_id || '')) {
+    dedupMap.set(k, l);
+  }
+});
+state.Reading_Logs = Array.from(dedupMap.values());
         }
 
         if (Array.isArray(data.meditations) && data.meditations.length > 0) {
