@@ -2767,6 +2767,24 @@ function openEditTrainingPostModal(postId) {
     window.onload = function () {
       try {
         applyFontSize(state.fontSize || 'normal');
+        const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
+      ? state.Daily_Plans
+      : DEFAULT_PLANS;
+
+    let targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
+    if (targetIdx < 0) {
+      for (let i = planList.length - 1; i >= 0; i--) {
+        const d = String(planList[i].date || '').slice(0, 10);
+        if (d && d <= kstToday) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+    if (targetIdx >= 0) {
+      ui.selectedPlanIdx = targetIdx;
+    }
         render();
         if (!state.currentUser) {
           openLoginModal(false);
