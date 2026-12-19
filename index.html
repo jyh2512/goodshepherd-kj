@@ -62,7 +62,7 @@
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
-        appId: "d991fceb-c4bb-4d2a-a471-ee31b39f491b",
+        appId: "805697bf-8feb-4fe7-8f58-dc29ad5611ad",
         serviceWorkerPath: "/goodshepherd-kj/OneSignalSDKWorker.js",
         serviceWorkerParam: { scope: "/goodshepherd-kj/" },
         notifyButton: { enable: false }
@@ -178,7 +178,7 @@
     // =========================================================================
     const STORAGE_KEY = 'good_shepherd_pwa_v8';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
-    const ONESIGNAL_APP_ID = 'd991fceb-c4bb-4d2a-a471-ee31b39f491b';
+    const ONESIGNAL_APP_ID = '805697bf-8feb-4fe7-8f58-dc29ad5611ad';
 
     function cloneDeep(obj) {
       return JSON.parse(JSON.stringify(obj));
@@ -1606,22 +1606,9 @@ const isDone = Boolean(
       state.lastSeenCounts.prayer = getVisibleCount('prayer');
       saveState();
       postToSheet('add_prayer', {
-        prayer_id: newPrayer.prayer_id,
-        user_id: user.user_id,
-        group_id: 'ALL',
-        content: newPrayer.content,
-        visibility: newPrayer.visibility
+        prayer_id: newPrayer.prayer_id, user_id: user.user_id, group_id: 'ALL',
+        content: newPrayer.content, visibility: newPrayer.visibility
       });
-      if (newPrayer.visibility !== '나만보기') {
-        postToSheet('send_push', {
-          type: 'prayer',
-          author_id: user.user_id,
-          visibility: newPrayer.visibility,
-          title: '🙏 새 기도제목이 등록되었습니다',
-          message: `${user.name} 님의 기도제목이 올라왔습니다.`,
-          url: 'https://jyh2512.github.io/goodshepherd-kj/'
-        });
-      }
       closeModal();
       showToast('기도제목이 등록되었습니다.');
       render();
