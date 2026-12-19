@@ -807,17 +807,39 @@ function changeNotifyTime(val) {
       });
     }
 
-    function requestPushPermission() {
-      if (!ONESIGNAL_APP_ID) {
-        showToast('OneSignal App ID를 연결하면 스마트폰 푸시 알림이 활성화됩니다.', 'info');
+    async function requestPushPermission() {
+      if (!('Notification' in window)) {
+        showToast('이 브라우저는 웹 푸시 알림을 지원하지 않습니다.', 'info');
         return;
       }
-      if (typeof window.OneSignalDeferred !== 'undefined') {
-        window.OneSignalDeferred.push(async function(OneSignal) {
-          await OneSignal.Notifications.requestPermission();
-          syncOneSignalTags();
-          showToast('스마트폰 푸시 알림이 설정되었습니다! 🔔');
-        });
+      if (Notification.permission === 'denied') {
+        showToast('기기 설정에서 알림이 차단되어 있습니다. 허용으로 바꿔주세요.', 'error');
+        return;
+      }
+
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          showToast('알림 권한이 허용되지 않았습니다.', 'info');
+          return;
+        }
+
+        if (ONESIGNAL_APP_ID && typeof window.OneSignalDeferred !== 'undefined') {
+          window.OneSignalDeferred.push(async function(OneSignal) {
+            try {
+              if (OneSignal.User && OneSignal.User.PushSubscription) {
+                await OneSignal.User.PushSubscription.optIn();
+              }
+              await syncOneSignalTags();
+            } catch (e) {
+              console.warn('OneSignal optIn 경고:', e);
+            }
+          });
+        }
+        showToast('스마트폰 푸시 알림이 허용되었습니다! 🔔');
+      } catch (err) {
+        console.error('푸시 권한 오류:', err);
+        showToast('알림 설정 중 오류가 발생했습니다: ' + (err.message || err), 'error');
       }
     }
 
@@ -2885,20 +2907,13 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
     };
   </script>
 
-  <!-- PWA 서비스 워커 등록 (OneSignal 미사용 시 기본 sw.js 사용) -->
+  <!-- OneSignal SDK가 자체적으로 OneSignalSDKWorker.js를 등록하므로 중복 등록 방지 -->
   <script>
-   if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    const swUrl = (typeof ONESIGNAL_APP_ID !== 'undefined' && ONESIGNAL_APP_ID)
-      ? './OneSignalSDKWorker.js'
-      : './sw.js';
-    navigator.serviceWorker.register(swUrl, { scope: './' })
-      .then((reg) => {
-        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      })
-      .catch((err) => console.warn('SW 등록 실패:', err));
-  });
-} 
+    if ('serviceWorker' in navigator && (typeof ONESIGNAL_APP_ID === 'undefined' || !ONESIGNAL_APP_ID)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
