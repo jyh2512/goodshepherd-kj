@@ -63,8 +63,8 @@
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
         appId: "d991fceb-c4bb-4d2a-a471-ee31b39f491b",
-        serviceWorkerPath: "goodshepherd/OneSignalSDKWorker.js",
-        serviceWorkerParam: { scope: "/goodshepherd/" },
+        serviceWorkerPath: "/goodshepherd-kj/OneSignalSDKWorker.js",
+        serviceWorkerParam: { scope: "/goodshepherd-kj/" },
         notifyButton: { enable: false }
       });
     });
@@ -722,9 +722,6 @@
     function toggleNotification(key) {
       state.notifications[key] = !state.notifications[key];
       saveState();
-      if (state.notifications?.[key] && typeof requestAndTestNotification === 'function') {
-  requestAndTestNotification();
-}
       syncOneSignalTags();
       const labels = {
         dailyWord: '매일 말씀 알림',
@@ -769,8 +766,8 @@ function changeNotifyTime(val) {
         `DTEND;TZID=Asia/Seoul:${dtEnd}`,
         'RRULE:FREQ=DAILY',
         'SUMMARY:[선한목자교회] 오늘의 말씀 읽기 & 묵상',
-        'DESCRIPTION:오늘의 말씀을 읽고 함께 묵상을 나눠요.\\n앱 열기: https://jyh2512.github.io/goodshepherd/',
-        'URL:https://jyh2512.github.io/goodshepherd/',
+        'DESCRIPTION:오늘의 말씀을 읽고 함께 묵상을 나눠요.\\n앱 열기: https://jyh2512.github.io/goodshepherd-kj/',
+        'URL:https://jyh2512.github.io/goodshepherd-kj/',
         'BEGIN:VALARM',
         'TRIGGER:PT0M',
         'ACTION:DISPLAY',
@@ -877,29 +874,42 @@ function changeNotifyTime(val) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data.status !== 'ok') throw new Error(data.message || '시트 응답 오류');
-if (Array.isArray(data.users) && data.users.length > 0) {
-      const sheetUsers = data.users
-        .filter(u => u.user_id && u.name)
-        .map(u => ({
-          id: String(u.user_id).trim(),
-          name: String(u.name).trim(),
-          phoneLast4: String(u.phone_last4 || '').trim().padStart(4, '0'),
-          groupId: String(u.group_id || 'ALL').trim(),
-          role: String(u.role || 'member').trim()
-        }));
-      if (sheetUsers.length > 0) {
-        CHURCH_USERS.splice(0, CHURCH_USERS.length, ...sheetUsers);
-        if (state.currentUser) {
-          const freshMe = CHURCH_USERS.find(u => u.id === state.currentUser.user_id);
-          if (freshMe) {
-            state.currentUser.name = freshMe.name;
-            state.currentUser.phone_last4 = freshMe.phoneLast4;
-            state.currentUser.group_id = freshMe.groupId;
-            state.currentUser.role = freshMe.role;
+        if (Array.isArray(data.users) && data.users.length > 0) {
+          const prevById = new Map(CHURCH_USERS.map(u => [String(u.user_id).trim(), u]));
+          const sheetUsers = data.users
+            .filter(u => (u.user_id || u.id) && u.name)
+            .map(u => {
+              const uid = String(u.user_id || u.id).trim();
+              const prev = prevById.get(uid) || {};
+              const rawLast4 = String(u.phone_last4 ?? u.phoneLast4 ?? prev.phone_last4 ?? '').replace(/\D/g, '');
+              const role = String(u.role || prev.role || 'member').trim();
+              const defaultTitle = role === 'pastor' ? '담임목사' : (role === 'leader' ? '리더' : '가족');
+              return {
+                ...prev,
+                user_id: uid,
+                name: String(u.name).trim(),
+                phone_last4: rawLast4 ? rawLast4.slice(-4).padStart(4, '0') : '',
+                role,
+                title: String(u.title || prev.title || defaultTitle).trim(),
+                group_id: String(u.group_id || u.groupId || prev.group_id || 'ALL').trim(),
+                child_no_phone: Boolean(
+                  u.child_no_phone === true ||
+                  String(u.child_no_phone).toUpperCase() === 'TRUE' ||
+                  prev.child_no_phone
+                )
+              };
+            });
+
+          if (sheetUsers.length > 0) {
+            CHURCH_USERS.splice(0, CHURCH_USERS.length, ...sheetUsers);
+            if (state.currentUser) {
+              const freshMe = CHURCH_USERS.find(u => u.user_id === state.currentUser.user_id);
+              if (freshMe) {
+                state.currentUser = { ...state.currentUser, ...freshMe };
+              }
+            }
           }
         }
-      }
-    }
         if (Array.isArray(data.readingLogs) && data.readingLogs.length > 0) {
           const mappedLogs = data.readingLogs.map(r => ({
             log_id: String(r.log_id || ('L' + r.user_id + r.date)),
@@ -1234,8 +1244,9 @@ if (targetIdx >= 0) {
     // 6. 탭 1: 말씀 (매일 말씀읽기 & 묵상 나눔)
     // =========================================================================
     function changePlanDay(delta) {
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const next = ui.selectedPlanIdx + delta;
-      if (next >= 0 && next < DEFAULT_PLANS.length) {
+      if (next >= 0 && next < plans.length) {
         ui.selectedPlanIdx = next;
         render();
       }
@@ -1595,9 +1606,22 @@ const isDone = Boolean(
       state.lastSeenCounts.prayer = getVisibleCount('prayer');
       saveState();
       postToSheet('add_prayer', {
-        prayer_id: newPrayer.prayer_id, user_id: user.user_id, group_id: 'ALL',
-        content: newPrayer.content, visibility: newPrayer.visibility
+        prayer_id: newPrayer.prayer_id,
+        user_id: user.user_id,
+        group_id: 'ALL',
+        content: newPrayer.content,
+        visibility: newPrayer.visibility
       });
+      if (newPrayer.visibility !== '나만보기') {
+        postToSheet('send_push', {
+          type: 'prayer',
+          author_id: user.user_id,
+          visibility: newPrayer.visibility,
+          title: '🙏 새 기도제목이 등록되었습니다',
+          message: `${user.name} 님의 기도제목이 올라왔습니다.`,
+          url: 'https://jyh2512.github.io/goodshepherd-kj/'
+        });
+      }
       closeModal();
       showToast('기도제목이 등록되었습니다.');
       render();
@@ -2570,42 +2594,47 @@ function openEditTrainingPostModal(postId) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function renderDirectoryList() {
+      const listEl = document.getElementById('dir-list-body');
+      const tabsEl = document.getElementById('dir-role-tabs');
+      if (tabsEl) {
+        tabsEl.innerHTML = [['all', `전체(${CHURCH_USERS.length})`], ['pastor', '담임목사'], ['leader', '리더'], ['member', '가족']].map(([k, lbl]) => `
+          <button type="button" onclick="ui.dirRoleFilter='${k}'; renderDirectoryList();"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${ui.dirRoleFilter === k ? 'bg-[#3B4D7A] text-white' : 'bg-slate-100 text-slate-600'}">${lbl}</button>
+        `).join('');
+      }
+      if (!listEl) return;
+      const q = (ui.dirSearch || '').trim();
+      const filtered = CHURCH_USERS.filter(u => {
+        if (ui.dirRoleFilter !== 'all' && u.role !== ui.dirRoleFilter) return false;
+        if (q && !String(u.name || '').includes(q) && !String(u.title || '').includes(q)) return false;
+        return true;
+      });
+      listEl.innerHTML = filtered.map(u => `
+        <div class="py-2 flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-800">${escapeHtml(u.name)}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            u.role === 'pastor' ? 'bg-indigo-100 text-indigo-800' : (u.role === 'leader' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600')
+          }">${escapeHtml(u.title)}</span>
+        </div>
+      `).join('');
+    }
+
     function openDirectoryModal() {
-      const renderDirContent = () => {
-        const filtered = CHURCH_USERS.filter(u => {
-          if (ui.dirRoleFilter !== 'all' && u.role !== ui.dirRoleFilter) return false;
-          if (ui.dirSearch && !u.name.includes(ui.dirSearch.trim()) && !u.title.includes(ui.dirSearch.trim())) return false;
-          return true;
-        });
-        return `
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-base font-bold text-slate-900">📖 선한목자교회 가족 명부 (68명)</h3>
-              <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
-            </div>
-            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-              ${[['all','전체(68)'],['pastor','담임목사(1)'],['leader','리더(8)'],['member','가족(59)']].map(([k, lbl]) => `
-                <button type="button" onclick="ui.dirRoleFilter='${k}'; openDirectoryModal();"
-                  class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${ui.dirRoleFilter === k ? 'bg-[#3B4D7A] text-white' : 'bg-slate-100 text-slate-600'}">${lbl}</button>
-              `).join('')}
-            </div>
-            <input type="search" value="${escapeHtml(ui.dirSearch)}" oninput="ui.dirSearch=this.value; openDirectoryModal();"
-              placeholder="이름 또는 직분 검색..."
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none" />
-            <div class="max-h-[45vh] overflow-y-auto divide-y divide-slate-100">
-              ${filtered.map(u => `
-                <div class="py-2 flex items-center justify-between text-xs">
-                  <span class="font-bold text-slate-800">${escapeHtml(u.name)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    u.role === 'pastor' ? 'bg-indigo-100 text-indigo-800' : (u.role === 'leader' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600')
-                  }">${escapeHtml(u.title)}</span>
-                </div>
-              `).join('')}
-            </div>
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">📖 선한목자교회 가족 명부 (${CHURCH_USERS.length}명)</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
           </div>
-        `;
-      };
-      openModal(renderDirContent());
+          <div id="dir-role-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+          <input type="search" value="${escapeHtml(ui.dirSearch)}" oninput="ui.dirSearch=this.value; renderDirectoryList();"
+            placeholder="이름 또는 직분 검색..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none" />
+          <div id="dir-list-body" class="max-h-[45vh] overflow-y-auto divide-y divide-slate-100"></div>
+        </div>
+      `);
+      renderDirectoryList();
     }
 
     function renderNotifyToggleRow(key, title, desc) {
@@ -2819,12 +2848,13 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
     showToast('브라우저 주소창 왼쪽에서 알림 권한을 허용해 주세요.', 'info');
     return false;
   }
-  const reg = await navigator.serviceWorker?.getRegistration();
+  const reg = await navigator.serviceWorker?.getRegistration('/goodshepherd-kj/');
   if (reg && typeof reg.showNotification === 'function') {
     await reg.showNotification(title, {
       body,
       tag: 'goodshepherd-daily-qt',
-      renotify: true
+      renotify: true,
+      data: { url: '/goodshepherd-kj/' }
     });
   } else {
     new Notification(title, { body });
