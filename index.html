@@ -869,6 +869,7 @@ function changeNotifyTime(val) {
       }
 
       ui.syncStatus = 'syncing';
+      const prevReadingLogsSnapshot = Array.isArray(state.Reading_Logs) ? [...state.Reading_Logs] : [];
       updateHeaderBadges();
 
       try {
@@ -927,7 +928,7 @@ const putLog = (l) => {
     dedupMap.set(k, l);
     return;
   }
-  if (isTrueLog(l) && !isTrueLog(prev)) {
+ if (isTrueLog(l) && !isTrueLog(prev)) {
     dedupMap.set(k, l);
   } else if (isTrueLog(l) === isTrueLog(prev) && String(l.log_id || '') >= String(prev.log_id || '')) {
     dedupMap.set(k, l);
