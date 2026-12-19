@@ -2697,7 +2697,14 @@ function openEditTrainingPostModal(postId) {
           </div>
           <div class="grid grid-cols-6 gap-1.5 pt-1">
             ${DEFAULT_PLANS.map((p, idx) => {
-              const ok = doneDates.has(p.date);
+             const ok = doneDates.has(p.date) || (state.Reading_Logs || []).some((l) => {
+  const sameUser = String(l.user_id || '').trim() === String(state.currentUser?.user_id || '').trim();
+  const done = l.is_completed === true || String(l.is_completed).trim().toUpperCase() === 'TRUE' || l.is_completed === 1;
+  const pDate = String(p.date || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+  const lDate = String(l.date || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+  const lPlan = String(l.plan_id || '').trim();
+  return sameUser && done && ((p.plan_id && lPlan === String(p.plan_id).trim()) || (pDate && lDate === pDate) || (pDate && lPlan.endsWith(pDate)));
+});
               const dayNum = p.date.slice(8, 10);
               return `
                 <button type="button" onclick="jumpToPlan(${idx})"
