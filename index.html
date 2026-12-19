@@ -176,7 +176,7 @@
     // =========================================================================
     // 1. 기본 설정 및 마스터 데이터
     // =========================================================================
-    const STORAGE_KEY = 'good_shepherd_pwa_v8';
+    const STORAGE_KEY = 'good_shepherd_pwa_v9_release';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
     const ONESIGNAL_APP_ID = '805697bf-8feb-4fe7-8f58-dc29ad5611ad';
 
@@ -386,7 +386,7 @@
       }
     ];
 
-    // 목장 목록 (정요한목장, 전인영목장 2개)
+    // 목장 목록 (정요한목장)
     const MOKJANG_LIST = [
       {
         mokjang_id: 'MK1',
@@ -396,15 +396,6 @@
         schedule: '격주 금요일 저녁 7시 30분',
         place: '정요한 목사님 댁 / 교회 소예배실',
         desc: '말씀과 기도로 서로의 삶을 따뜻하게 돌아보는 정요한목장입니다.'
-      },
-      {
-        mokjang_id: 'MK2',
-        name: '전인영목장',
-        shepherd_id: 'U030',
-        shepherd_name: '전인영',
-        schedule: '격주 주일 오후 2시',
-        place: '교회 친교실 / 목자 가정',
-        desc: '일상의 감사와 기도제목을 진솔하게 나누는 전인영목장입니다.'
       }
     ];
 
@@ -492,27 +483,19 @@
       ],
       Prayers: [],
       Family_News: [],
+      News_Comments: [],
       Mokjang_Memberships: {
         U003: ['MK1'],
         U004: ['MK1'],
-        U037: ['MK1'],
-        U030: ['MK2'],
-        U040: ['MK2']
+        U037: ['MK1']
       },
       Mokjang_Posts: [
         {
           post_id: 'MP1', mokjang_id: 'MK1', tab: 'notice',
           user_id: 'U003', user_name: '정요한', user_title: '목자',
-          title: '정요한목장 12월 모임 안내',
-          content: '이번 주 금요일 저녁 7시 30분에 모입니다. 12월 묵상 중 가장 은혜받았던 구절 한 가지씩 나눠요.',
-          like_count: 4, created_at: '어제'
-        },
-        {
-          post_id: 'MP2', mokjang_id: 'MK2', tab: 'notice',
-          user_id: 'U030', user_name: '전인영', user_title: '목자',
-          title: '전인영목장 첫 인사드립니다',
-          content: '함께 웃고 기도하며 주님의 사랑을 흘려보내는 따뜻한 목장이 되길 소망합니다!',
-          like_count: 5, created_at: '어제'
+          title: '정요한목장 모임 안내',
+          content: '말씀과 기도로 서로의 삶을 따뜻하게 돌아보는 정요한목장입니다. 함께 은혜와 기도제목을 나눠주세요.',
+          like_count: 4, created_at: '안내'
         }
       ],
       Training_Enrollments: {
@@ -1033,6 +1016,22 @@ state.Reading_Logs = Array.from(dedupMap.values());
           state.Family_News = mergeById(mappedNews, state.Family_News, 'news_id');
         }
 
+        if (Array.isArray(data.newsComments)) {
+          const mappedComments = data.newsComments.map(c => {
+            const meta = findUserMeta(c.user_id, c.author_name);
+            return {
+              comment_id: String(c.comment_id),
+              news_id: String(c.news_id || ''),
+              user_id: String(c.user_id || ''),
+              user_name: c.author_name || meta.name,
+              user_title: meta.title,
+              content: String(c.content || ''),
+              created_at: String(c.created_at || '최근')
+            };
+          });
+          state.News_Comments = mergeById(mappedComments, state.News_Comments || [], 'comment_id');
+        }
+
         if (Array.isArray(data.mokjangPosts) && data.mokjangPosts.length > 0) {
           const mappedMk = data.mokjangPosts.map(mp => {
             const meta = findUserMeta(mp.user_id, mp.author_name);
@@ -1123,9 +1122,85 @@ if (targetIdx >= 0) {
     }
 
     // =========================================================================
-    // 4. 간편 로그인 (68명 명부 매칭 + 베타 테스트 8명 빠른 체험)
+    // 4. 간편 로그인 (68명 명부 매칭 + 내 정보 저장 및 바로입장)
     // =========================================================================
+    const SAVED_LOGIN_KEY = 'good_shepherd_saved_login_v1';
+
+    function getSavedLogin() {
+      try {
+        const raw = localStorage.getItem(SAVED_LOGIN_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.name) return parsed;
+      } catch (e) {}
+      if (state && state.currentUser && state.currentUser.name) {
+        return {
+          user_id: state.currentUser.user_id || '',
+          name: state.currentUser.name,
+          phone_last4: state.currentUser.phone_last4 || '',
+          title: state.currentUser.title || '가족'
+        };
+      }
+      return null;
+    }
+
+    function saveLoginProfile(user) {
+      if (!user || !user.name) return;
+      try {
+        localStorage.setItem(SAVED_LOGIN_KEY, JSON.stringify({
+          user_id: user.user_id || '',
+          name: user.name,
+          phone_last4: user.phone_last4 || '',
+          title: user.title || '가족'
+        }));
+      } catch (e) {}
+    }
+
+    function clearSavedLogin() {
+      try {
+        localStorage.removeItem(SAVED_LOGIN_KEY);
+      } catch (e) {}
+      showToast('저장된 로그인 정보가 삭제되었습니다.', 'info');
+      openLoginModal(Boolean(state.currentUser));
+    }
+
+    function instantLogin() {
+      const saved = getSavedLogin();
+      if (!saved) {
+        showToast('저장된 이름과 번호가 없습니다. 아래에서 먼저 입력해 주세요.', 'info');
+        return;
+      }
+      const candidates = Array.isArray(state?.users) && state.users.length ? state.users : CHURCH_USERS;
+      const rawName = String(saved.name || '').replace(/\s+/g, '');
+      const rawPhone = String(saved.phone_last4 || '').replace(/\D/g, '').slice(-4);
+      const found = candidates.find(u =>
+        (saved.user_id && String(u.user_id) === String(saved.user_id)) ||
+        String(u.name || '').replace(/\s+/g, '') === rawName
+      );
+      if (!found) {
+        showToast('명부에서 저장된 성함을 찾지 못했습니다. 다시 입력해 주세요.', 'error');
+        return;
+      }
+      const phoneLast4 = String(found.phone_last4 || found.phone || '').replace(/\D/g, '').slice(-4);
+      if (!found.child_no_phone && rawPhone !== phoneLast4) {
+        showToast('저장된 번호가 명부와 다릅니다. 다시 입력해 주세요.', 'error');
+        return;
+      }
+      state.currentUser = { ...found };
+      saveLoginProfile(found);
+      saveState();
+      syncOneSignalTags();
+      closeModal();
+      showToast(`${found.name} (${found.title})님, 바로 입장했습니다! 👋`);
+      render();
+    }
+
     function openLoginModal(allowClose = true) {
+      const saved = getSavedLogin();
+      const prefillName = saved ? escapeHtml(saved.name) : '';
+      const prefillPhone = saved ? escapeHtml(saved.phone_last4 || '') : '';
+      const maskedPhone = saved && saved.phone_last4 ? `••••${escapeHtml(saved.phone_last4)}` : '어린이(번호 생략)';
+
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -1135,55 +1210,56 @@ if (targetIdx >= 0) {
             </div>
             ${allowClose ? '<button type="button" onclick="closeModal()" class="p-2 text-slate-400 hover:text-slate-600 text-lg">✕</button>' : ''}
           </div>
+
+          ${saved ? `
+            <div class="p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">저장된 내 정보</span>
+                  <p class="text-sm font-bold text-slate-900 mt-1 truncate">
+                    ${escapeHtml(saved.name)} <span class="text-xs font-normal text-slate-600">(${escapeHtml(saved.title || '가족')} · ${maskedPhone})</span>
+                  </p>
+                </div>
+                <button type="button" onclick="clearSavedLogin()"
+                  class="text-[11px] font-bold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg bg-white border border-slate-200 shrink-0">
+                  저장 해제
+                </button>
+              </div>
+              <button type="button" onclick="instantLogin()"
+                class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 active:scale-[0.99] transition shadow-sm flex items-center justify-center gap-1.5">
+                <span>⚡ ${escapeHtml(saved.name)}님 바로입장</span>
+              </button>
+            </div>
+          ` : ''}
+
           <p class="text-xs text-slate-500 leading-relaxed">
-            명부에 등록된 <strong>성함</strong>과 <strong>휴대폰 뒷자리 4자리</strong>로 간편하게 입장합니다.
+            명부에 등록된 <strong>성함</strong>과 <strong>휴대폰 뒷자리 4자리</strong>를 입력하면 이 기기에 자동 저장되어 다음부터 <strong>바로입장</strong>할 수 있습니다.
             (휴대폰이 없는 어린이는 이름만 입력해도 됩니다.)
           </p>
 
           <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">성함</label>
-              <input id="login-name" type="text" required placeholder="예: 정요한, 김대한, 정유채"
+              <input id="login-name" type="text" required value="${prefillName}" placeholder="예: 정요한, 김대한, 정유채"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">휴대폰 뒷자리 4자리</label>
-              <input id="login-phone" type="tel" maxlength="4" placeholder="예: 9191 (어린이는 생략 가능)"
+              <input id="login-phone" type="tel" maxlength="4" value="${prefillPhone}" placeholder="예: 9191 (어린이는 생략 가능)"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
             </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 select-none cursor-pointer pt-0.5">
+              <input id="login-remember" type="checkbox" checked class="w-4 h-4 rounded accent-[#3B4D7A]" />
+              <span>이 기기에 이름과 번호 저장 (다음부터 바로입장)</span>
+            </label>
             <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm hover:bg-[#2F3E64] active:scale-[0.99] transition">
-              입장하기
+              저장하고 입장하기
             </button>
           </form>
 
-          <div class="pt-3 border-t border-slate-100 space-y-2">
-            <p class="text-[11px] font-bold text-slate-500">⚡ 테스트용 빠른 체험 (베타 테스트 8명)</p>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="quickLogin('U003')" class="p-2.5 rounded-xl bg-indigo-50 text-[#3B4D7A] border border-indigo-100 text-xs font-bold text-left hover:bg-indigo-100 active:scale-[0.98] transition">
-                정요한 <span class="block text-[10px] font-normal text-slate-600">담임목사 · 전체 열람</span>
-              </button>
-              <button type="button" onclick="quickLogin('U037')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                김대한 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 리더</span>
-              </button>
-              <button type="button" onclick="quickLogin('U010')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                정옥연 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 리더</span>
-              </button>
-              <button type="button" onclick="quickLogin('U025')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                문지연 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 리더</span>
-              </button>
-              <button type="button" onclick="quickLogin('U030')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                전인영 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 목자</span>
-              </button>
-              <button type="button" onclick="quickLogin('U033')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                장소영 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 리더</span>
-              </button>
-              <button type="button" onclick="quickLogin('U013')" class="p-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-100 text-xs font-bold text-left hover:bg-amber-100 active:scale-[0.98] transition">
-                안나 <span class="block text-[10px] font-normal text-slate-600">청지기집사 · 리더</span>
-              </button>
-              <button type="button" onclick="quickLogin('U004')" class="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-100 text-xs font-bold text-left hover:bg-emerald-100 active:scale-[0.98] transition">
-                선어진 <span class="block text-[10px] font-normal text-slate-600">렉시오디비나 인도자 · 리더</span>
-              </button>
-            </div>
+          <div class="pt-3 border-t border-slate-100 bg-blue-50/70 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+            <p class="font-bold text-[#3B4D7A]">🌿 선한목자교회 공동체 앱 안내</p>
+            <p>말씀 묵상, 기도제목, 가족 소식, 정요한목장, 신앙훈련을 한곳에서 함께 나눕니다. 명부 등록이 필요하시면 교역자실에 말씀해 주세요.</p>
           </div>
         </div>
       `, allowClose);
@@ -1192,24 +1268,30 @@ if (targetIdx >= 0) {
     function handleLoginSubmit(e) {
       e.preventDefault();
       const rawName = (document.getElementById('login-name')?.value || '').replace(/\s+/g, '');
-  const rawPhone = (document.getElementById('login-phone')?.value || '').replace(/\D/g, '');
-  const candidates = Array.isArray(state?.users) && state.users.length ? state.users : CHURCH_USERS;
-  const found = candidates.find(u => String(u.name || '').replace(/\s+/g, '') === rawName);
-  if (!found) {
-    showToast('명부에서 성함을 찾지 못했습니다. 띄어쓰기 없이 입력해 주세요.', 'error');
-    return;
-  }
-  const phoneLast4 = String(found.phone_last4 || found.phone || '').replace(/\D/g, '').slice(-4);
-  if (!found.child_no_phone) {
-    if (rawPhone !== phoneLast4) {
-      showToast('휴대폰 뒷자리 4자리가 일치하지 않습니다.', 'error');
-      return;
-    }
-  } else if (rawPhone && rawPhone !== phoneLast4) {
-    showToast('보호자 휴대폰 뒷자리와 다릅니다. (어린이는 비워두고 입장 가능)', 'error');
-    return;
-  }
+      const rawPhone = (document.getElementById('login-phone')?.value || '').replace(/\D/g, '');
+      const remember = document.getElementById('login-remember')?.checked !== false;
+      const candidates = Array.isArray(state?.users) && state.users.length ? state.users : CHURCH_USERS;
+      const found = candidates.find(u => String(u.name || '').replace(/\s+/g, '') === rawName);
+      if (!found) {
+        showToast('명부에서 성함을 찾지 못했습니다. 띄어쓰기 없이 입력해 주세요.', 'error');
+        return;
+      }
+      const phoneLast4 = String(found.phone_last4 || found.phone || '').replace(/\D/g, '').slice(-4);
+      if (!found.child_no_phone) {
+        if (rawPhone !== phoneLast4) {
+          showToast('휴대폰 뒷자리 4자리가 일치하지 않습니다.', 'error');
+          return;
+        }
+      } else if (rawPhone && rawPhone !== phoneLast4) {
+        showToast('보호자 휴대폰 뒷자리와 다릅니다. (어린이는 비워두고 입장 가능)', 'error');
+        return;
+      }
       state.currentUser = { ...found };
+      if (remember) {
+        saveLoginProfile(found);
+      } else {
+        try { localStorage.removeItem(SAVED_LOGIN_KEY); } catch (err) {}
+      }
       saveState();
       syncOneSignalTags();
       closeModal();
@@ -1974,6 +2056,54 @@ function openEditNewsModal(newsId) {
       }
     }
 
+    function addNewsComment(e, newsId) {
+      e.preventDefault();
+      if (!state.currentUser) {
+        openLoginModal(true);
+        return;
+      }
+      const input = document.getElementById('news-comment-input-' + newsId);
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+
+      const user = state.currentUser;
+      const newComment = {
+        comment_id: 'NC' + Date.now(),
+        news_id: newsId,
+        user_id: user.user_id,
+        user_name: user.name,
+        user_title: user.title,
+        content: text,
+        created_at: '방금 전'
+      };
+      if (!Array.isArray(state.News_Comments)) state.News_Comments = [];
+      state.News_Comments.push(newComment);
+      saveState();
+      postToSheet('add_news_comment', {
+        comment_id: newComment.comment_id,
+        news_id: newsId,
+        user_id: user.user_id,
+        author_name: user.name,
+        content: text
+      });
+      showToast('댓글이 등록되었습니다 💬');
+      render();
+    }
+
+    function deleteNewsComment(commentId) {
+      const c = (state.News_Comments || []).find(x => x.comment_id === commentId);
+      if (!c || !isAuthor(c.user_id)) return;
+      if (!confirm('이 댓글을 삭제하시겠습니까?')) return;
+      state.News_Comments = state.News_Comments.filter(x => x.comment_id !== commentId);
+      saveState();
+      postToSheet('delete_news_comment', {
+        comment_id: commentId,
+        user_id: state.currentUser.user_id
+      });
+      showToast('댓글이 삭제되었습니다.', 'info');
+      render();
+    }
+
     function renderNewsTab() {
       const list = state.Family_News.filter(n => {
         if (!canViewVisibility(n.visibility, n.user_id)) return false;
@@ -2011,8 +2141,10 @@ function openEditNewsModal(newsId) {
         <section class="space-y-3">
           ${list.length === 0 ? `
             <div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">표시할 소식이 없습니다.</div>
-          ` : list.map(n => `
-            <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+          ` : list.map(n => {
+            const comments = (state.News_Comments || []).filter(c => String(c.news_id) === String(n.news_id));
+            return `
+            <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHtml(n.category)}</span>
                 ${visibilityBadge(n.visibility)}
@@ -2026,17 +2158,50 @@ function openEditNewsModal(newsId) {
                     <button type="button" onclick="openEditNewsModal('${n.news_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
                     <button type="button" onclick="deleteNews('${n.news_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
                   ` : ''}
+                  <span class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600">💬 댓글 ${comments.length}</span>
                   <button type="button" onclick="likeNews('${n.news_id}')"
                     class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100">♥ 공감 ${n.like_count || 0}</button>
                 </div>
               </div>
+
+              <!-- 소식 댓글 영역 -->
+              <div class="pt-2.5 border-t border-slate-100 space-y-2">
+                ${comments.length > 0 ? `
+                  <div class="space-y-1.5">
+                    ${comments.map(c => `
+                      <div class="bg-slate-50 rounded-xl px-3 py-2 text-xs flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-slate-800">${escapeHtml(c.user_name)}</span>
+                            <span class="text-[10px] text-slate-400">${escapeHtml(c.user_title)} · ${escapeHtml(c.created_at)}</span>
+                          </div>
+                          <p class="text-slate-700 mt-0.5 leading-relaxed whitespace-pre-line break-words">${escapeHtml(c.content)}</p>
+                        </div>
+                        ${isAuthor(c.user_id) ? `
+                          <button type="button" onclick="deleteNewsComment('${c.comment_id}')"
+                            class="text-[10px] font-bold text-rose-500 hover:text-rose-700 shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200">삭제</button>
+                        ` : ''}
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <form onsubmit="addNewsComment(event, '${n.news_id}')" class="flex items-center gap-1.5">
+                  <input id="news-comment-input-${n.news_id}" type="text" required
+                    placeholder="${state.currentUser ? '따뜻한 댓글을 남겨주세요...' : '로그인 후 댓글을 작성할 수 있습니다'}"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:bg-white focus:border-[#3B4D7A]" />
+                  <button type="submit"
+                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">등록</button>
+                </form>
+              </div>
             </article>
-          `).join('')}
+            `;
+          }).join('')}
         </section>
       `;
     }
     // =========================================================================
-    // 9. 탭 4: 목장 (정요한목장 · 전인영목장 2개)
+    // 9. 탭 4: 목장 (정요한목장)
     // =========================================================================
     function getUserMokjangs() {
       if (!state.currentUser) return [];
@@ -2836,13 +3001,16 @@ function openEditTrainingPostModal(postId) {
     }
 
     function resetDemo() {
+      if (!confirm('기기 내 캐시 데이터를 초기화하고 구글 시트에서 다시 불러오시겠습니까?')) return;
       localStorage.removeItem(STORAGE_KEY);
+      const prevUser = state.currentUser;
       state = cloneDeep(DEFAULT_DATA);
-      state.currentUser = { ...CHURCH_USERS[2] };
+      state.currentUser = prevUser;
       applyFontSize('normal');
       saveState();
-      showToast('데이터가 초기화되었습니다.', 'info');
-      render();
+      showToast('로컬 캐시가 초기화되었습니다. 시트와 동기화합니다.', 'info');
+      if (state.gasUrl) syncFromSheet(true);
+      else render();
     }
 async function requestAndTestNotification(title = '선한목자교회 말씀·묵상', body = '브라우저 알림이 정상 연결되었습니다.') {
   if (!('Notification' in window)) {
