@@ -1159,21 +1159,24 @@ if (targetIdx >= 0) {
 
     function handleLoginSubmit(e) {
       e.preventDefault();
-      const rawName = (document.getElementById('login-name').value || '').replace(/\s+/g, '');
-      const rawPhone = (document.getElementById('login-phone').value || '').replace(/\D/g, '');
-      const found = CHURCH_USERS.find(u => u.name === rawName);
-      if (!found) {
-        showToast('명부에서 성함을 찾지 못했습니다. 띄어쓰기 없이 입력해 주세요.', 'error');
-        return;
-      }
-      if (!found.child_no_phone && rawPhone !== found.phone_last4) {
-        showToast('휴대폰 뒷자리 4자리가 일치하지 않습니다.', 'error');
-        return;
-      }
-      if (found.child_no_phone && rawPhone && rawPhone !== found.phone_last4) {
-        showToast('보호자 휴대폰 뒷자리와 다릅니다. (어린이는 비워두고 입장 가능)', 'error');
-        return;
-      }
+      const rawName = (document.getElementById('login-name')?.value || '').replace(/\s+/g, '');
+  const rawPhone = (document.getElementById('login-phone')?.value || '').replace(/\D/g, '');
+  const candidates = Array.isArray(state?.users) && state.users.length ? state.users : CHURCH_USERS;
+  const found = candidates.find(u => String(u.name || '').replace(/\s+/g, '') === rawName);
+  if (!found) {
+    showToast('명부에서 성함을 찾지 못했습니다. 띄어쓰기 없이 입력해 주세요.', 'error');
+    return;
+  }
+  const phoneLast4 = String(found.phone_last4 || found.phone || '').replace(/\D/g, '').slice(-4);
+  if (!found.child_no_phone) {
+    if (rawPhone !== phoneLast4) {
+      showToast('휴대폰 뒷자리 4자리가 일치하지 않습니다.', 'error');
+      return;
+    }
+  } else if (rawPhone && rawPhone !== phoneLast4) {
+    showToast('보호자 휴대폰 뒷자리와 다릅니다. (어린이는 비워두고 입장 가능)', 'error');
+    return;
+  }
       state.currentUser = { ...found };
       saveState();
       syncOneSignalTags();
