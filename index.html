@@ -1516,6 +1516,43 @@
     }
 
     let state = loadState();
+    (function migrateLegacyState() {
+      const legacyKeys = ['good_shepherd_pwa_v9_release', 'good_shepherd_pwa_v8'];
+      let changed = false;
+      for (const k of legacyKeys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const old = JSON.parse(raw);
+          if (!old || typeof old !== 'object') continue;
+          if (Array.isArray(old.Meditations) && old.Meditations.length) {
+            state.Meditations = mergeById(state.Meditations || [], old.Meditations, 'qt_id');
+            changed = true;
+          }
+          if (Array.isArray(old.Prayers) && old.Prayers.length) {
+            state.Prayers = mergeById(state.Prayers || [], old.Prayers, 'prayer_id');
+            changed = true;
+          }
+          if (Array.isArray(old.Family_News) && old.Family_News.length) {
+            state.Family_News = mergeById(state.Family_News || [], old.Family_News, 'news_id');
+            changed = true;
+          }
+          if (Array.isArray(old.News_Comments) && old.News_Comments.length) {
+            state.News_Comments = mergeById(state.News_Comments || [], old.News_Comments, 'comment_id');
+            changed = true;
+          }
+          if (Array.isArray(old.Reading_Logs) && old.Reading_Logs.length) {
+            state.Reading_Logs = mergeById(state.Reading_Logs || [], old.Reading_Logs, 'log_id');
+            changed = true;
+          }
+          if (!state.currentUser && old.currentUser) {
+            state.currentUser = old.currentUser;
+            changed = true;
+          }
+        } catch (err) {}
+      }
+      if (changed) saveState();
+    })();
 
     function saveState() {
       try {
