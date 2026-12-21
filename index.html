@@ -2775,6 +2775,342 @@ function openEditMeditationModal(qtId) {
       toggleReaction('meditation', qtId);
     }
 
+    function getPlanCompletedReaders(plan) {
+      if (!plan) return [];
+      const normDate = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
+      const targetPlanId = String(plan.plan_id || '').trim();
+      const targetDigits = normDate(plan.date);
+
+      // Keep latest log per user_id for this plan
+      const latestByUser = new Map();
+      (state.Reading_Logs || []).forEach((l) => {
+        if (!l) return;
+        const uid = String(l.user_id || '').trim();
+        if (!uid) return;
+        const lPlan = String(l.plan_id || '').trim();
+        const lDigits = normDate(l.date);
+        const matches =
+          (targetPlanId && lPlan === targetPlanId) ||
+          (targetDigits && lDigits === targetDigits) ||
+          (targetDigits && lPlan.endsWith(targetDigits));
+        if (!matches) return;
+
+        const prev = latestByUser.get(uid);
+        if (!prev || String(l.log_id || '') >= String(prev.log_id || '')) {
+          latestByUser.set(uid, l);
+        }
+      });
+
+      const readers = [];
+      latestByUser.forEach((log, uid) => {
+        const done =
+          log.is_completed === true ||
+          String(log.is_completed).trim().toUpperCase() === 'TRUE' ||
+          log.is_completed === 1;
+        if (!done) return;
+        const meta = findUserMeta(uid);
+        readers.push({
+          user_id: uid,
+          name: meta.name,
+          title: meta.title
+        });
+      });
+
+      // Sort: current user first, then Korean alphabetical
+      const curUid = state.currentUser ? String(state.currentUser.user_id) : '';
+      readers.sort((a, b) => {
+        if (a.user_id === curUid) return -1;
+        if (b.user_id === curUid) return 1;
+        return a.name.localeCompare(b.name, 'ko');
+      });
+      return readers;
+    }
+
+    function openReadersModal() {
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+      const readers = getPlanCompletedReaders(plan);
+      const totalMembers = CHURCH_USERS.length;
+      const readerIdSet = new Set(readers.map(r => r.user_id));
+      const unreadMembers = CHURCH_USERS.filter(u => !readerIdSet.has(String(u.user_id)));
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold text-[#3B4D7A] bg-blue-50 px-2 py-0.5 rounded-full">${escapeHtml(plan.day_num)} · ${escapeHtml(plan.passage_title)}</span>
+              <h3 class="text-base font-bold text-slate-900 mt-1">👀 말씀 읽기 완료 확인 (${readers.length}명)</h3>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
+          </div>
+
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 flex items-center justify-between text-xs">
+            <span class="font-bold text-emerald-800">완료한 가족</span>
+            <span class="font-bold text-emerald-700">${readers.length}명 / 전체 ${totalMembers}명 (${Math.round((readers.length / Math.max(1, totalMembers)) * 100)}%)</span>
+          </div>
+
+          ${readers.length === 0 ? `
+            <div class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">
+              아직 오늘 말씀 읽기를 완료한 가족이 없습니다.<br/>첫 번째로 완료 버튼을 눌러보세요!
+            </div>
+          ` : `
+            <div class="space-y-1.5">
+              <p class="text-[11px] font-bold text-slate-500 px-1">✓ 읽음 완료 (${readers.length}명)</p>
+              <div class="grid grid-cols-2 gap-2 max-h-[34vh] overflow-y-auto pr-0.5">
+                ${readers.map(r => `
+                  <div class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-emerald-200/80">
+                    <div class="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      ${escapeHtml(r.name.slice(0, 1))}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(r.name)}</p>
+                      <p class="text-[10px] text-slate-400 truncate">${escapeHtml(r.title)}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `}
+
+          <details class="pt-2 border-t border-slate-100">
+            <summary class="text-[11px] font-bold text-slate-500 cursor-pointer select-none py-1">
+              아직 읽지 않은 가족 보기 (${unreadMembers.length}명)
+            </summary>
+            <div class="mt-2 flex flex-wrap gap-1.5 max-h-[22vh] overflow-y-auto">
+              ${unreadMembers.map(u => `
+                <span class="text-[11px] px-2 py-1 rounded-lg bg-slate-100 text-slate-600">${escapeHtml(u.name)}</span>
+              `).join('')}
+            </div>
+          </details>
+        </div>
+      `);
+    }
+
+    function parseBible55Passage(passageTitle) {
+      const raw = String(passageTitle || '').trim();
+      const bookMap = [
+        ['마가복음', 'MRK', 'mark'],
+        ['요한복음', 'JHN', 'john'],
+        ['누가복음', 'LUK', 'luke'],
+        ['사도행전', 'ACT', 'acts'],
+        ['로마서', 'ROM', 'romans'],
+        ['고린도전서', '1CO', '1corinthians'],
+        ['고린도후서', '2CO', '2corinthians'],
+        ['갈라디아서', 'GAL', 'galatians'],
+        ['에베소서', 'EPH', 'ephesians'],
+        ['빌립보서', 'PHP', 'philippians'],
+        ['골로새서', 'COL', 'colossians'],
+        ['데살로니가전서', '1TH', '1thessalonians'],
+        ['데살로니가후서', '2TH', '2thessalonians'],
+        ['디모데전서', '1TI', '1timothy'],
+        ['디모데후서', '2TI', '2timothy'],
+        ['디도서', 'TIT', 'titus'],
+        ['빌레몬서', 'PHM', 'philemon'],
+        ['히브리서', 'HEB', 'hebrews'],
+        ['야고보서', 'JAS', 'james'],
+        ['베드로전서', '1PE', '1peter'],
+        ['베드로후서', '2PE', '2peter'],
+        ['요한1서', '1JN', '1john'],
+        ['요한일서', '1JN', '1john'],
+        ['요한2·3서·유다서', '2JN', '2john'],
+        ['시편', 'PSA', 'psalms'],
+        ['요한계시록', 'REV', 'revelation']
+      ];
+      let bookKo = raw;
+      let usfm = 'MRK';
+      let slug = 'mark';
+      for (const [ko, code, sl] of bookMap) {
+        if (raw.startsWith(ko)) {
+          bookKo = ko;
+          usfm = code;
+          slug = sl;
+          break;
+        }
+      }
+      const rangeMatch = raw.match(/(\d+):(\d+)(?:-(\d+):(\d+)|~(\d+))?/);
+      const startCh = rangeMatch ? Number(rangeMatch[1]) : 1;
+      const endCh = rangeMatch && rangeMatch[3] ? Number(rangeMatch[3]) : startCh;
+      return { raw, bookKo, usfm, slug, startCh, endCh };
+    }
+
+    function isBible55Plan(plan) {
+      if (!plan) return false;
+      const pid = String(plan.plan_id || '');
+      const dt = String(plan.date || '');
+      return pid.startsWith('B55_2027_') || dt >= '2027-01-04';
+    }
+
+    function getPrsWebUrl(plan) {
+      const info = parseBible55Passage(plan?.passage_title || '');
+      const base = 'https://app.prsi.org/ko/playlist';
+      if (!info.bookKo) return base;
+      return `${base}?book=${encodeURIComponent(info.bookKo)}&chapter=${info.startCh}`;
+    }
+
+    const BOLLS_BOOK_MAP = {
+      '마가복음': 41,
+      '요한복음': 43,
+      '누가복음': 42,
+      '사도행전': 44,
+      '로마서': 45,
+      '고린도전서': 46,
+      '고린도후서': 47,
+      '갈라디아서': 48,
+      '에베소서': 49,
+      '빌립보서': 50,
+      '골로새서': 51,
+      '데살로니가전서': 52,
+      '데살로니가후서': 53,
+      '디모데전서': 54,
+      '디모데후서': 55,
+      '디도서': 56,
+      '빌레몬서': 57,
+      '히브리서': 58,
+      '야고보서': 59,
+      '베드로전서': 60,
+      '베드로후서': 61,
+      '요한1서': 62,
+      '요한일서': 62,
+      '요한2서': 63,
+      '요한3서': 64,
+      '유다서': 66,
+      '시편': 19,
+      '요한계시록': 66
+    };
+
+    function parsePassageChapters(passageTitle) {
+      const raw = String(passageTitle || '').trim();
+      const chapters = [];
+      // Handle multi-book like "요한2·3서·유다서"
+      if (raw.includes('요한2·3서·유다서')) {
+        return [
+          { book: 63, chapter: 1, label: '요한2서 1장' },
+          { book: 64, chapter: 1, label: '요한3서 1장' },
+          { book: 65, chapter: 1, label: '유다서 1장' }
+        ];
+      }
+      let matchedBook = null;
+      let matchedName = '';
+      for (const [name, code] of Object.entries(BOLLS_BOOK_MAP)) {
+        if (raw.startsWith(name)) {
+          matchedBook = code;
+          matchedName = name;
+          break;
+        }
+      }
+      if (!matchedBook) return [];
+      const range = raw.match(/(\d+):(\d+)(?:-(\d+):(\d+)|~(\d+))?/);
+      if (!range) {
+        return [{ book: matchedBook, chapter: 1, label: `${matchedName} 1장` }];
+      }
+      const startCh = Number(range[1]);
+      const endCh = range[3] ? Number(range[3]) : startCh;
+      for (let ch = startCh; ch <= Math.max(startCh, endCh); ch++) {
+        chapters.push({ book: matchedBook, chapter: ch, label: `${matchedName} ${ch}장` });
+      }
+      return chapters;
+    }
+
+    async function loadIntegratedBibleText(plan, targetIdx = 0) {
+      const box = document.getElementById('audio-bible-text-body');
+      if (!box) return;
+      const items = parsePassageChapters(plan.passage_title);
+      if (!items.length) {
+        box.textContent = plan.bible_text || '본문 정보가 없습니다.';
+        return;
+      }
+      const cur = items[targetIdx] || items[0];
+      box.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">📖 ${escapeHtml(cur.label)} 본문을 불러오는 중...</p>`;
+
+      try {
+        const res = await fetch(`https://bolls.life/get-text/KRV/${cur.book}/${cur.chapter}/`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const verses = await res.json();
+        if (!Array.isArray(verses) || !verses.length) throw new Error('빈 본문');
+
+        const cleanHtml = verses.map(v => {
+          const txt = String(v.text || '').replace(/<[^>]+>/g, '').trim();
+          return `<p class="mb-1.5"><span class="font-bold text-[#3B4D7A] mr-1">${v.verse}</span>${escapeHtml(txt)}</p>`;
+        }).join('');
+
+        box.innerHTML = `
+          <div class="text-[11px] font-bold text-[#3B4D7A] mb-2 pb-1.5 border-b border-slate-200 flex items-center justify-between">
+            <span>${escapeHtml(cur.label)} (개역한글)</span>
+            <span class="text-[10px] text-slate-400">범위: ${escapeHtml(plan.passage_title)}</span>
+          </div>
+          <div class="text-sm leading-relaxed text-slate-800">${cleanHtml}</div>
+        `;
+      } catch (err) {
+        box.innerHTML = `
+          <div class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+            ${escapeHtml(plan.bible_text || '')}
+            <p class="mt-2 text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">
+              네트워크에서 장·절 전문을 바로 불러오지 못했습니다. 위 재생 화면 또는 <strong>새 창 재생</strong>에서 본문을 함께 확인해 주세요.
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    function openInAppAudioPlayer() {
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+      const info = parseBible55Passage(plan.passage_title);
+      const prsUrl = getPrsWebUrl(plan);
+      const chapters = parsePassageChapters(plan.passage_title);
+
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#3B4D7A]">음성 재생 + 성경본문 연동</span>
+              <h3 class="text-base font-bold text-slate-900 mt-1">🎧 ${escapeHtml(plan.passage_title)}</h3>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-900 leading-relaxed">
+            <strong>오늘 듣기 범위:</strong> ${escapeHtml(plan.passage_title)}<br/>
+            아래에서 음성 플레이어와 성경 본문을 함께 보실 수 있습니다. (외부 차단 시 <strong>새 창 재생</strong> 이용)
+          </div>
+
+          <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 h-[34vh] relative">
+            <iframe
+              src="${escapeHtml(prsUrl)}"
+              title="공동체성경읽기 웹 플레이어"
+              allow="autoplay; fullscreen"
+              class="w-full h-full border-0 bg-white"
+            ></iframe>
+          </div>
+
+          <div class="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${chapters.map((ch, idx) => `
+                <button type="button" onclick="loadIntegratedBibleText(DEFAULT_PLANS[${ui.selectedPlanIdx}], ${idx})"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-[#3B4D7A] hover:bg-blue-50 shrink-0">
+                  ${escapeHtml(ch.label)}
+                </button>
+              `).join('')}
+            </div>
+            <div id="audio-bible-text-body" class="max-h-[26vh] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer"
+              class="py-2.5 px-3 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold text-center hover:bg-[#2F3E64] transition">
+              ↗ 새 창에서 바로 재생
+            </a>
+            <button type="button" onclick="closeModal()"
+              class="py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
+              닫고 묵상 돌아가기
+            </button>
+          </div>
+        </div>
+      `);
+
+      setTimeout(() => loadIntegratedBibleText(plan, 0), 30);
+    }
+
     function renderTodayTab() {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
@@ -2834,6 +3170,29 @@ const isDone = Boolean(
             </div>
           ` : ''}
 
+          ${isBible55Plan(plan) ? (() => {
+            const info = parseBible55Passage(plan.passage_title);
+            const prsUrl = getPrsWebUrl(plan);
+            return `
+              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-bold text-[#3B4D7A]">🎧 공동체성경읽기 앱 내 재생 (설치 불필요)</p>
+                    <p class="text-[10px] text-slate-500 truncate">${escapeHtml(info.bookKo)} ${info.startCh}${info.endCh > info.startCh ? '~' + info.endCh : ''}장 범위 확인 후 재생</p>
+                  </div>
+                  <button type="button" onclick="openInAppAudioPlayer()"
+                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">
+                    ▶ 앱 내 재생
+                  </button>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                  <span>화면이 안 뜨면 새 창 재생을 눌러주세요.</span>
+                  <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer" class="font-bold text-[#3B4D7A] underline">새 창 재생 &gt;</a>
+                </div>
+              </div>
+            `;
+          })() : ''}
+
           <button type="button" onclick="toggleReadingComplete('${plan.plan_id}', '${plan.date}')"
             class="w-full py-3.5 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 ${
               isDone
@@ -2842,6 +3201,38 @@ const isDone = Boolean(
             }">
             <span>${isDone ? '✓ 오늘 말씀 읽기 완료!' : '오늘 말씀 읽기 완료하기'}</span>
           </button>
+
+          ${(() => {
+            const readers = getPlanCompletedReaders(plan);
+            const previewNames = readers.slice(0, 4).map(r => escapeHtml(r.name)).join(', ');
+            const extraCount = Math.max(0, readers.length - 4);
+            return `
+              <button type="button" onclick="openReadersModal()"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 flex items-center justify-between gap-2 text-left transition active:scale-[0.99]">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="flex -space-x-1.5 shrink-0">
+                    ${readers.slice(0, 3).map(r => `
+                      <span class="w-6 h-6 rounded-full bg-[#3B4D7A] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                        ${escapeHtml(r.name.slice(0, 1))}
+                      </span>
+                    `).join('')}
+                    ${readers.length === 0 ? `
+                      <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-500 text-[10px] font-bold flex items-center justify-center">👀</span>
+                    ` : ''}
+                  </div>
+                  <p class="text-xs text-slate-600 truncate">
+                    ${readers.length === 0
+                      ? '아직 읽음 완료한 가족이 없습니다'
+                      : `<strong class="text-[#3B4D7A]">${previewNames}</strong>${extraCount > 0 ? ` 외 <strong>${extraCount}명</strong>` : ''} 읽음 완료`
+                    }
+                  </p>
+                </div>
+                <span class="text-[11px] font-bold text-[#3B4D7A] bg-white px-2 py-1 rounded-lg border border-slate-200 shrink-0">
+                  👀 ${readers.length}명 &gt;
+                </span>
+              </button>
+            `;
+          })()}
         </section>
 
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
