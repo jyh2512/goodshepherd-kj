@@ -2886,100 +2886,6 @@ function openEditMeditationModal(qtId) {
       `);
     }
 
-    const BSK_BOOK_CODE = {
-      '마가복음': 'MK',
-      '요한복음': 'JN',
-      '누가복음': 'LK',
-      '사도행전': 'AC',
-      '로마서': 'RM',
-      '고린도전서': '1C',
-      '고린도후서': '2C',
-      '갈라디아서': 'GA',
-      '에베소서': 'EP',
-      '빌립보서': 'PP',
-      '골로새서': 'CL',
-      '데살로니가전서': '1T',
-      '데살로니가후서': '2T',
-      '디모데전서': '1M',
-      '디모데후서': '2M',
-      '디도서': 'TT',
-      '빌레몬서': 'PM',
-      '히브리서': 'HB',
-      '야고보서': 'JM',
-      '베드로전서': '1P',
-      '베드로후서': '2P',
-      '요한1서': '1J',
-      '요한일서': '1J',
-      '요한2서': '2J',
-      '요한3서': '3J',
-      '유다서': 'JD',
-      '시편': 'PS',
-      '요한계시록': 'RV'
-    };
-
-    function getBsKoreaUrl(plan) {
-      const raw = String(plan?.passage_title || '').trim();
-      const base = 'https://www.bskorea.or.kr/bible/korbibReadpage.php';
-      if (!raw) return base;
-      let bookCode = 'MK';
-      for (const [ko, code] of Object.entries(BSK_BOOK_CODE)) {
-        if (raw.includes(ko)) {
-          bookCode = code;
-          break;
-        }
-      }
-      const rangeMatch = raw.match(/(\d+):(\d+)/);
-      const ch = rangeMatch ? Number(rangeMatch[1]) : 1;
-      return `${base}?version=GAE&book=${encodeURIComponent(bookCode)}&chap=${ch}`;
-    }
-
-    function parseBible55Passage(passageTitle) {
-      const raw = String(passageTitle || '').trim();
-      const bookMap = [
-        ['마가복음', 'MRK', 'mark'],
-        ['요한복음', 'JHN', 'john'],
-        ['누가복음', 'LUK', 'luke'],
-        ['사도행전', 'ACT', 'acts'],
-        ['로마서', 'ROM', 'romans'],
-        ['고린도전서', '1CO', '1corinthians'],
-        ['고린도후서', '2CO', '2corinthians'],
-        ['갈라디아서', 'GAL', 'galatians'],
-        ['에베소서', 'EPH', 'ephesians'],
-        ['빌립보서', 'PHP', 'philippians'],
-        ['골로새서', 'COL', 'colossians'],
-        ['데살로니가전서', '1TH', '1thessalonians'],
-        ['데살로니가후서', '2TH', '2thessalonians'],
-        ['디모데전서', '1TI', '1timothy'],
-        ['디모데후서', '2TI', '2timothy'],
-        ['디도서', 'TIT', 'titus'],
-        ['빌레몬서', 'PHM', 'philemon'],
-        ['히브리서', 'HEB', 'hebrews'],
-        ['야고보서', 'JAS', 'james'],
-        ['베드로전서', '1PE', '1peter'],
-        ['베드로후서', '2PE', '2peter'],
-        ['요한1서', '1JN', '1john'],
-        ['요한일서', '1JN', '1john'],
-        ['요한2·3서·유다서', '2JN', '2john'],
-        ['시편', 'PSA', 'psalms'],
-        ['요한계시록', 'REV', 'revelation']
-      ];
-      let bookKo = raw;
-      let usfm = 'MRK';
-      let slug = 'mark';
-      for (const [ko, code, sl] of bookMap) {
-        if (raw.startsWith(ko)) {
-          bookKo = ko;
-          usfm = code;
-          slug = sl;
-          break;
-        }
-      }
-      const rangeMatch = raw.match(/(\d+):(\d+)(?:-(\d+):(\d+)|~(\d+))?/);
-      const startCh = rangeMatch ? Number(rangeMatch[1]) : 1;
-      const endCh = rangeMatch && rangeMatch[3] ? Number(rangeMatch[3]) : startCh;
-      return { raw, bookKo, usfm, slug, startCh, endCh };
-    }
-
     function isBible55Plan(plan) {
       if (!plan) return false;
       const pid = String(plan.plan_id || '');
@@ -3046,25 +2952,15 @@ const isDone = Boolean(
             </div>
           ` : ''}
 
-          ${isBible55Plan(plan) ? (() => {
-            const info = parseBible55Passage(plan.passage_title);
-            const bskUrl = getBsKoreaUrl(plan);
-            return `
-              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <p class="text-[11px] font-bold text-[#3B4D7A]">🎧 대한성서공회 성경읽기·듣기</p>
-                    <p class="text-[10px] text-slate-500 truncate">오늘 범위: ${escapeHtml(plan.passage_title)} (${escapeHtml(info.bookKo)} ${info.startCh}${info.endCh > info.startCh ? '~' + info.endCh : ''}장)</p>
-                  </div>
-                  <a href="${escapeHtml(bskUrl)}" target="_blank" rel="noopener noreferrer"
-                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">
-                    ▶ 성경 열기
-                  </a>
-                </div>
-                <p class="text-[10px] text-slate-500">말씀을 읽고 들으신 뒤 앱으로 돌아와 아래 완료 버튼을 눌러주세요.</p>
+          ${isBible55Plan(plan) ? `
+            <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold text-[#3B4D7A]">📖 오늘의 바이블55 읽기 범위</p>
+                <p class="text-xs font-bold text-slate-800 truncate mt-0.5">${escapeHtml(plan.passage_title)}</p>
               </div>
-            `;
-          })() : ''}
+              <span class="text-[10px] font-bold text-[#3B4D7A] bg-white px-2.5 py-1 rounded-lg border border-blue-200 shrink-0">${escapeHtml(plan.book_page || '바이블55')}</span>
+            </div>
+          ` : ''}
 
           <button type="button" onclick="toggleReadingComplete('${plan.plan_id}', '${plan.date}')"
             class="w-full py-3.5 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 ${
