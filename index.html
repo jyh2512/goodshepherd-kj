@@ -2886,6 +2886,67 @@ function openEditMeditationModal(qtId) {
       `);
     }
 
+    const HOLY_BIBLE_BOOK_CODE = {
+      '마가복음': 'mark',
+      '요한복음': 'john',
+      '누가복음': 'luke',
+      '사도행전': 'acts',
+      '로마서': 'romans',
+      '고린도전서': '1corinthians',
+      '고린도후서': '2corinthians',
+      '갈라디아서': 'galatians',
+      '에베소서': 'ephesians',
+      '빌립보서': 'philippians',
+      '골로새서': 'colossians',
+      '데살로니가전서': '1thessalonians',
+      '데살로니가후서': '2thessalonians',
+      '디모데전서': '1timothy',
+      '디모데후서': '2timothy',
+      '디도서': 'titus',
+      '빌레몬서': 'philemon',
+      '히브리서': 'hebrews',
+      '야고보서': 'james',
+      '베드로전서': '1peter',
+      '베드로후서': '2peter',
+      '요한1서': '1john',
+      '요한일서': '1john',
+      '요한2서': '2john',
+      '요한3서': '3john',
+      '유다서': 'jude',
+      '시편': 'psalms',
+      '요한계시록': 'revelation'
+    };
+
+    function getHolyBibleUrl(plan) {
+      const raw = String(plan?.passage_title || '').trim();
+      const base = 'https://www.holybible.or.kr/B_GAE/';
+      if (!raw) return base;
+      if (raw.includes('요한2·3서·유다서')) {
+        return `${base}2JN/1.html`;
+      }
+      let bookCode = '';
+      for (const [ko, code] of Object.entries(HOLY_BIBLE_BOOK_CODE)) {
+        if (raw.startsWith(ko)) {
+          bookCode = code;
+          break;
+        }
+      }
+      const rangeMatch = raw.match(/(\d+):(\d+)/);
+      const ch = rangeMatch ? Number(rangeMatch[1]) : 1;
+      const usfmMap = {
+        'mark': 'MRK', 'john': 'JHN', 'luke': 'LUK', 'acts': 'ACT',
+        'romans': 'ROM', '1corinthians': '1CO', '2corinthians': '2CO',
+        'galatians': 'GAL', 'ephesians': 'EPH', 'philippians': 'PHP',
+        'colossians': 'COL', '1thessalonians': '1TH', '2thessalonians': '2TH',
+        '1timothy': '1TI', '2timothy': '2TI', 'titus': 'TIT', 'philemon': 'PHM',
+        'hebrews': 'HEB', 'james': 'JAS', '1peter': '1PE', '2peter': '2PE',
+        '1john': '1JN', '2john': '2JN', '3john': '3JN', 'jude': 'JUD',
+        'psalms': 'PSA', 'revelation': 'REV'
+      };
+      const usfm = usfmMap[bookCode] || 'MRK';
+      return `${base}${usfm}/${ch}.html`;
+    }
+
     function parseBible55Passage(passageTitle) {
       const raw = String(passageTitle || '').trim();
       const bookMap = [
@@ -3057,6 +3118,7 @@ function openEditMeditationModal(qtId) {
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
       const info = parseBible55Passage(plan.passage_title);
       const prsUrl = getPrsWebUrl(plan);
+      const holyUrl = getHolyBibleUrl(plan);
       const chapters = parsePassageChapters(plan.passage_title);
 
       openModal(`
@@ -3095,14 +3157,18 @@ function openEditMeditationModal(qtId) {
             <div id="audio-bible-text-body" class="max-h-[26vh] overflow-y-auto pr-1"></div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-3 gap-1.5">
+            <a href="${escapeHtml(holyUrl)}" target="_blank" rel="noopener noreferrer"
+              class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold text-center hover:bg-emerald-700 transition">
+              📖 개역개정
+            </a>
             <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer"
-              class="py-2.5 px-3 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold text-center hover:bg-[#2F3E64] transition">
-              ↗ 새 창에서 바로 재생
+              class="py-2.5 px-2 rounded-xl bg-[#3B4D7A] text-white text-[11px] font-bold text-center hover:bg-[#2F3E64] transition">
+              ↗ PRS 재생
             </a>
             <button type="button" onclick="closeModal()"
-              class="py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
-              닫고 묵상 돌아가기
+              class="py-2.5 px-2 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition">
+              닫기
             </button>
           </div>
         </div>
@@ -3173,21 +3239,28 @@ const isDone = Boolean(
           ${isBible55Plan(plan) ? (() => {
             const info = parseBible55Passage(plan.passage_title);
             const prsUrl = getPrsWebUrl(plan);
+            const holyUrl = getHolyBibleUrl(plan);
             return `
-              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2">
+              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
-                    <p class="text-[11px] font-bold text-[#3B4D7A]">🎧 공동체성경읽기 앱 내 재생 (설치 불필요)</p>
-                    <p class="text-[10px] text-slate-500 truncate">${escapeHtml(info.bookKo)} ${info.startCh}${info.endCh > info.startCh ? '~' + info.endCh : ''}장 범위 확인 후 재생</p>
+                    <p class="text-[11px] font-bold text-[#3B4D7A]">📖 개역개정 읽기 · 🎧 공동체성경읽기(PRS)</p>
+                    <p class="text-[10px] text-slate-500 truncate">오늘 범위: ${escapeHtml(plan.passage_title)}</p>
                   </div>
                   <button type="button" onclick="openInAppAudioPlayer()"
-                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">
-                    ▶ 앱 내 재생
+                    class="px-2.5 py-1.5 rounded-lg bg-white border border-blue-200 text-[#3B4D7A] text-[11px] font-bold shrink-0 hover:bg-blue-50 transition">
+                    ▶ 듣기 창
                   </button>
                 </div>
-                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
-                  <span>화면이 안 뜨면 새 창 재생을 눌러주세요.</span>
-                  <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer" class="font-bold text-[#3B4D7A] underline">새 창 재생 &gt;</a>
+                <div class="grid grid-cols-2 gap-2">
+                  <a href="${escapeHtml(holyUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="py-2.5 px-3 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold text-center hover:bg-[#2F3E64] transition">
+                    📖 홀리바이블 개역개정
+                  </a>
+                  <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="py-2.5 px-3 rounded-xl bg-white border border-[#3B4D7A] text-[#3B4D7A] text-xs font-bold text-center hover:bg-blue-50 transition">
+                    🎧 PRS 웹 듣기
+                  </a>
                 </div>
               </div>
             `;
