@@ -2886,65 +2886,51 @@ function openEditMeditationModal(qtId) {
       `);
     }
 
-    const HOLY_BIBLE_BOOK_CODE = {
-      '마가복음': 'mark',
-      '요한복음': 'john',
-      '누가복음': 'luke',
-      '사도행전': 'acts',
-      '로마서': 'romans',
-      '고린도전서': '1corinthians',
-      '고린도후서': '2corinthians',
-      '갈라디아서': 'galatians',
-      '에베소서': 'ephesians',
-      '빌립보서': 'philippians',
-      '골로새서': 'colossians',
-      '데살로니가전서': '1thessalonians',
-      '데살로니가후서': '2thessalonians',
-      '디모데전서': '1timothy',
-      '디모데후서': '2timothy',
-      '디도서': 'titus',
-      '빌레몬서': 'philemon',
-      '히브리서': 'hebrews',
-      '야고보서': 'james',
-      '베드로전서': '1peter',
-      '베드로후서': '2peter',
-      '요한1서': '1john',
-      '요한일서': '1john',
-      '요한2서': '2john',
-      '요한3서': '3john',
-      '유다서': 'jude',
-      '시편': 'psalms',
-      '요한계시록': 'revelation'
+    const BSK_BOOK_CODE = {
+      '마가복음': 'MK',
+      '요한복음': 'JN',
+      '누가복음': 'LK',
+      '사도행전': 'AC',
+      '로마서': 'RM',
+      '고린도전서': '1C',
+      '고린도후서': '2C',
+      '갈라디아서': 'GA',
+      '에베소서': 'EP',
+      '빌립보서': 'PP',
+      '골로새서': 'CL',
+      '데살로니가전서': '1T',
+      '데살로니가후서': '2T',
+      '디모데전서': '1M',
+      '디모데후서': '2M',
+      '디도서': 'TT',
+      '빌레몬서': 'PM',
+      '히브리서': 'HB',
+      '야고보서': 'JM',
+      '베드로전서': '1P',
+      '베드로후서': '2P',
+      '요한1서': '1J',
+      '요한일서': '1J',
+      '요한2서': '2J',
+      '요한3서': '3J',
+      '유다서': 'JD',
+      '시편': 'PS',
+      '요한계시록': 'RV'
     };
 
-    function getHolyBibleUrl(plan) {
+    function getBsKoreaUrl(plan) {
       const raw = String(plan?.passage_title || '').trim();
-      const base = 'https://www.holybible.or.kr/B_GAE/';
+      const base = 'https://www.bskorea.or.kr/bible/korbibReadpage.php';
       if (!raw) return base;
-      if (raw.includes('요한2·3서·유다서')) {
-        return `${base}2JN/1.html`;
-      }
-      let bookCode = '';
-      for (const [ko, code] of Object.entries(HOLY_BIBLE_BOOK_CODE)) {
-        if (raw.startsWith(ko)) {
+      let bookCode = 'MK';
+      for (const [ko, code] of Object.entries(BSK_BOOK_CODE)) {
+        if (raw.includes(ko)) {
           bookCode = code;
           break;
         }
       }
       const rangeMatch = raw.match(/(\d+):(\d+)/);
       const ch = rangeMatch ? Number(rangeMatch[1]) : 1;
-      const usfmMap = {
-        'mark': 'MRK', 'john': 'JHN', 'luke': 'LUK', 'acts': 'ACT',
-        'romans': 'ROM', '1corinthians': '1CO', '2corinthians': '2CO',
-        'galatians': 'GAL', 'ephesians': 'EPH', 'philippians': 'PHP',
-        'colossians': 'COL', '1thessalonians': '1TH', '2thessalonians': '2TH',
-        '1timothy': '1TI', '2timothy': '2TI', 'titus': 'TIT', 'philemon': 'PHM',
-        'hebrews': 'HEB', 'james': 'JAS', '1peter': '1PE', '2peter': '2PE',
-        '1john': '1JN', '2john': '2JN', '3john': '3JN', 'jude': 'JUD',
-        'psalms': 'PSA', 'revelation': 'REV'
-      };
-      const usfm = usfmMap[bookCode] || 'MRK';
-      return `${base}${usfm}/${ch}.html`;
+      return `${base}?version=GAE&book=${encodeURIComponent(bookCode)}&chap=${ch}`;
     }
 
     function parseBible55Passage(passageTitle) {
@@ -2999,182 +2985,6 @@ function openEditMeditationModal(qtId) {
       const pid = String(plan.plan_id || '');
       const dt = String(plan.date || '');
       return pid.startsWith('B55_2027_') || dt >= '2027-01-04';
-    }
-
-    function getPrsWebUrl(plan) {
-      const info = parseBible55Passage(plan?.passage_title || '');
-      const base = 'https://app.prsi.org/ko/playlist';
-      if (!info.bookKo) return base;
-      return `${base}?book=${encodeURIComponent(info.bookKo)}&chapter=${info.startCh}`;
-    }
-
-    const BOLLS_BOOK_MAP = {
-      '마가복음': 41,
-      '요한복음': 43,
-      '누가복음': 42,
-      '사도행전': 44,
-      '로마서': 45,
-      '고린도전서': 46,
-      '고린도후서': 47,
-      '갈라디아서': 48,
-      '에베소서': 49,
-      '빌립보서': 50,
-      '골로새서': 51,
-      '데살로니가전서': 52,
-      '데살로니가후서': 53,
-      '디모데전서': 54,
-      '디모데후서': 55,
-      '디도서': 56,
-      '빌레몬서': 57,
-      '히브리서': 58,
-      '야고보서': 59,
-      '베드로전서': 60,
-      '베드로후서': 61,
-      '요한1서': 62,
-      '요한일서': 62,
-      '요한2서': 63,
-      '요한3서': 64,
-      '유다서': 66,
-      '시편': 19,
-      '요한계시록': 66
-    };
-
-    function parsePassageChapters(passageTitle) {
-      const raw = String(passageTitle || '').trim();
-      const chapters = [];
-      // Handle multi-book like "요한2·3서·유다서"
-      if (raw.includes('요한2·3서·유다서')) {
-        return [
-          { book: 63, chapter: 1, label: '요한2서 1장' },
-          { book: 64, chapter: 1, label: '요한3서 1장' },
-          { book: 65, chapter: 1, label: '유다서 1장' }
-        ];
-      }
-      let matchedBook = null;
-      let matchedName = '';
-      for (const [name, code] of Object.entries(BOLLS_BOOK_MAP)) {
-        if (raw.startsWith(name)) {
-          matchedBook = code;
-          matchedName = name;
-          break;
-        }
-      }
-      if (!matchedBook) return [];
-      const range = raw.match(/(\d+):(\d+)(?:-(\d+):(\d+)|~(\d+))?/);
-      if (!range) {
-        return [{ book: matchedBook, chapter: 1, label: `${matchedName} 1장` }];
-      }
-      const startCh = Number(range[1]);
-      const endCh = range[3] ? Number(range[3]) : startCh;
-      for (let ch = startCh; ch <= Math.max(startCh, endCh); ch++) {
-        chapters.push({ book: matchedBook, chapter: ch, label: `${matchedName} ${ch}장` });
-      }
-      return chapters;
-    }
-
-    async function loadIntegratedBibleText(plan, targetIdx = 0) {
-      const box = document.getElementById('audio-bible-text-body');
-      if (!box) return;
-      const items = parsePassageChapters(plan.passage_title);
-      if (!items.length) {
-        box.textContent = plan.bible_text || '본문 정보가 없습니다.';
-        return;
-      }
-      const cur = items[targetIdx] || items[0];
-      box.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">📖 ${escapeHtml(cur.label)} 본문을 불러오는 중...</p>`;
-
-      try {
-        const res = await fetch(`https://bolls.life/get-text/KRV/${cur.book}/${cur.chapter}/`);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const verses = await res.json();
-        if (!Array.isArray(verses) || !verses.length) throw new Error('빈 본문');
-
-        const cleanHtml = verses.map(v => {
-          const txt = String(v.text || '').replace(/<[^>]+>/g, '').trim();
-          return `<p class="mb-1.5"><span class="font-bold text-[#3B4D7A] mr-1">${v.verse}</span>${escapeHtml(txt)}</p>`;
-        }).join('');
-
-        box.innerHTML = `
-          <div class="text-[11px] font-bold text-[#3B4D7A] mb-2 pb-1.5 border-b border-slate-200 flex items-center justify-between">
-            <span>${escapeHtml(cur.label)} (개역한글)</span>
-            <span class="text-[10px] text-slate-400">범위: ${escapeHtml(plan.passage_title)}</span>
-          </div>
-          <div class="text-sm leading-relaxed text-slate-800">${cleanHtml}</div>
-        `;
-      } catch (err) {
-        box.innerHTML = `
-          <div class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
-            ${escapeHtml(plan.bible_text || '')}
-            <p class="mt-2 text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">
-              네트워크에서 장·절 전문을 바로 불러오지 못했습니다. 위 재생 화면 또는 <strong>새 창 재생</strong>에서 본문을 함께 확인해 주세요.
-            </p>
-          </div>
-        `;
-      }
-    }
-
-    function openInAppAudioPlayer() {
-      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
-      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
-      const info = parseBible55Passage(plan.passage_title);
-      const prsUrl = getPrsWebUrl(plan);
-      const holyUrl = getHolyBibleUrl(plan);
-      const chapters = parsePassageChapters(plan.passage_title);
-
-      openModal(`
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#3B4D7A]">음성 재생 + 성경본문 연동</span>
-              <h3 class="text-base font-bold text-slate-900 mt-1">🎧 ${escapeHtml(plan.passage_title)}</h3>
-            </div>
-            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
-          </div>
-
-          <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-900 leading-relaxed">
-            <strong>오늘 듣기 범위:</strong> ${escapeHtml(plan.passage_title)}<br/>
-            아래에서 음성 플레이어와 성경 본문을 함께 보실 수 있습니다. (외부 차단 시 <strong>새 창 재생</strong> 이용)
-          </div>
-
-          <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 h-[34vh] relative">
-            <iframe
-              src="${escapeHtml(prsUrl)}"
-              title="공동체성경읽기 웹 플레이어"
-              allow="autoplay; fullscreen"
-              class="w-full h-full border-0 bg-white"
-            ></iframe>
-          </div>
-
-          <div class="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3 space-y-2">
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              ${chapters.map((ch, idx) => `
-                <button type="button" onclick="loadIntegratedBibleText(DEFAULT_PLANS[${ui.selectedPlanIdx}], ${idx})"
-                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-[#3B4D7A] hover:bg-blue-50 shrink-0">
-                  ${escapeHtml(ch.label)}
-                </button>
-              `).join('')}
-            </div>
-            <div id="audio-bible-text-body" class="max-h-[26vh] overflow-y-auto pr-1"></div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-1.5">
-            <a href="${escapeHtml(holyUrl)}" target="_blank" rel="noopener noreferrer"
-              class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold text-center hover:bg-emerald-700 transition">
-              📖 개역개정
-            </a>
-            <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer"
-              class="py-2.5 px-2 rounded-xl bg-[#3B4D7A] text-white text-[11px] font-bold text-center hover:bg-[#2F3E64] transition">
-              ↗ PRS 재생
-            </a>
-            <button type="button" onclick="closeModal()"
-              class="py-2.5 px-2 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition">
-              닫기
-            </button>
-          </div>
-        </div>
-      `);
-
-      setTimeout(() => loadIntegratedBibleText(plan, 0), 30);
     }
 
     function renderTodayTab() {
@@ -3238,30 +3048,20 @@ const isDone = Boolean(
 
           ${isBible55Plan(plan) ? (() => {
             const info = parseBible55Passage(plan.passage_title);
-            const prsUrl = getPrsWebUrl(plan);
-            const holyUrl = getHolyBibleUrl(plan);
+            const bskUrl = getBsKoreaUrl(plan);
             return `
-              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2.5">
+              <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
-                    <p class="text-[11px] font-bold text-[#3B4D7A]">📖 개역개정 읽기 · 🎧 공동체성경읽기(PRS)</p>
-                    <p class="text-[10px] text-slate-500 truncate">오늘 범위: ${escapeHtml(plan.passage_title)}</p>
+                    <p class="text-[11px] font-bold text-[#3B4D7A]">🎧 대한성서공회 성경읽기·듣기</p>
+                    <p class="text-[10px] text-slate-500 truncate">오늘 범위: ${escapeHtml(plan.passage_title)} (${escapeHtml(info.bookKo)} ${info.startCh}${info.endCh > info.startCh ? '~' + info.endCh : ''}장)</p>
                   </div>
-                  <button type="button" onclick="openInAppAudioPlayer()"
-                    class="px-2.5 py-1.5 rounded-lg bg-white border border-blue-200 text-[#3B4D7A] text-[11px] font-bold shrink-0 hover:bg-blue-50 transition">
-                    ▶ 듣기 창
-                  </button>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <a href="${escapeHtml(holyUrl)}" target="_blank" rel="noopener noreferrer"
-                    class="py-2.5 px-3 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold text-center hover:bg-[#2F3E64] transition">
-                    📖 홀리바이블 개역개정
-                  </a>
-                  <a href="${escapeHtml(prsUrl)}" target="_blank" rel="noopener noreferrer"
-                    class="py-2.5 px-3 rounded-xl bg-white border border-[#3B4D7A] text-[#3B4D7A] text-xs font-bold text-center hover:bg-blue-50 transition">
-                    🎧 PRS 웹 듣기
+                  <a href="${escapeHtml(bskUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">
+                    ▶ 성경 열기
                   </a>
                 </div>
+                <p class="text-[10px] text-slate-500">말씀을 읽고 들으신 뒤 앱으로 돌아와 아래 완료 버튼을 눌러주세요.</p>
               </div>
             `;
           })() : ''}
