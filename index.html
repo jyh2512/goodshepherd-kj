@@ -115,7 +115,82 @@
     </header>
 
     <!-- 메인 콘텐츠 영역 -->
-    <main id="main-content" class="flex-1 px-4 pt-4 pb-24 space-y-4"></main>
+    <main id="main-content" class="flex-1 px-4 pt-4 pb-28 space-y-4"></main>
+
+    <!-- 상시 유지 인앱 오디오 성경 플레이어 도크 (render() 시 재생 끊김 방지) -->
+    <div id="bible-audio-dock" class="hidden fixed md:sticky bottom-[60px] left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 w-full max-w-[480px] z-40 px-2 pb-1.5 pointer-events-none">
+      <div id="bible-audio-panel" class="pointer-events-auto bg-white rounded-2xl border border-[#3B4D7A]/25 shadow-[0_-8px_28px_rgba(30,41,59,0.18)] overflow-hidden">
+        <!-- 도크 헤더 (확장/미니 공용) -->
+        <div class="bg-gradient-to-r from-[#2B3A67] to-[#3B4D7A] text-white px-3 py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="dock-version-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20 text-amber-200 shrink-0">개역개정</span>
+                <p id="dock-title" class="text-xs font-bold truncate">성경듣기</p>
+              </div>
+              <p id="dock-subtitle" class="text-[10px] text-blue-100/90 truncate">대한성서공회 공식 오디오 성경</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" id="dock-switch-ver-btn" onclick="switchDockBibleVersion()"
+              class="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 text-amber-100 border border-amber-200/30 transition">
+              새번역 전환
+            </button>
+            <button type="button" id="dock-toggle-btn" onclick="toggleBibleAudioDockMinimize()"
+              class="text-[10px] font-bold px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white transition">
+              접기
+            </button>
+            <button type="button" onclick="closeBibleAudioDock()" aria-label="플레이어 닫기"
+              class="w-6 h-6 rounded-lg bg-white/15 hover:bg-rose-500/80 text-white text-xs font-bold flex items-center justify-center transition">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- 확장 바디 (미니모드 시 display:none 대신 h-0으로 숨겨 오디오 재생 유지) -->
+        <div id="dock-body" class="transition-all duration-200 bg-slate-50">
+          <!-- 구간/음색 빠른 전환 바 -->
+          <div id="dock-controls" class="px-3 py-2 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+            <div id="dock-chips" class="flex items-center gap-1 flex-wrap"></div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" id="dock-voice-btn" onclick="toggleDockBibleVoice()"
+                class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                🎙️ 남성 성우
+              </button>
+            </div>
+          </div>
+
+          <!-- 반응형 플레이어 프레임 (대한성서공회 공식 listen.php 또는 커스텀 유튜브/MP3) -->
+          <div id="dock-frame-outer" class="w-full bg-white overflow-y-auto overflow-x-hidden relative" style="height: 230px;">
+            <div id="dock-frame-scaler" style="width: 560px; transform-origin: top left; overflow: hidden;">
+              <iframe id="dock-audio-iframe" title="성경듣기 플레이어"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                referrerpolicy="strict-origin-when-cross-origin"
+                class="w-full border-0 block bg-white" style="height: 520px; margin-top: -190px;"></iframe>
+            </div>
+            <div id="dock-custom-audio-wrap" class="hidden p-4 space-y-2">
+              <audio id="dock-native-audio" controls class="w-full"></audio>
+            </div>
+          </div>
+
+          <!-- 하단 보조 링크 바 -->
+          <div class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <a id="dock-read-link" href="#" target="_blank" rel="noopener noreferrer"
+                class="text-[11px] font-bold text-[#3B4D7A] bg-white hover:bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition">
+                📖 본문 함께 보기
+              </a>
+              <a id="dock-popup-link" href="#" target="_blank" rel="noopener noreferrer"
+                class="text-[11px] font-bold text-slate-600 bg-white hover:bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 transition">
+                ↗ 새 창에서 듣기
+              </a>
+            </div>
+            <span class="text-[10px] text-slate-400">대한성서공회 공식 음원</span>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- 하단 고정 6개 탭 내비게이션 -->
     <nav id="bottom-nav" style="grid-template-columns: repeat(4, minmax(0, 1fr));" class="fixed md:sticky bottom-0 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 w-full max-w-[480px] z-30 bg-white border-t border-slate-200 md:rounded-b-[28px] px-1 py-1.5 grid gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
@@ -1703,6 +1778,8 @@
       activeTab: 'today',
       selectedPlanIdx: 9, // KST 2026-12-19 기준 초기 위치
       bibleExpanded: true,
+      selectedAudioChipIdx: 0,
+      ttsSpeaking: false,
       qtFilter: 'all',
       prayerFilter: 'all',
       prayerSearch: '',
@@ -1733,6 +1810,7 @@
             features: { ...DEFAULT_FEATURES, ...(parsed.features || {}) },
             notifications: { ...DEFAULT_DATA.notifications, ...(parsed.notifications || {}) },
             lastSeenCounts: { ...DEFAULT_DATA.lastSeenCounts, ...(parsed.lastSeenCounts || {}) },
+            bibleAudioPrefs: { version: 'GAE', sex: 'm', ttsRate: 1.0, ...(parsed.bibleAudioPrefs || {}) },
             Watchnight_2026: Array.isArray(parsed.Watchnight_2026) ? parsed.Watchnight_2026 : [],
             Reactions: {
               meditation: Array.isArray(parsed.Reactions?.meditation) ? parsed.Reactions.meditation : [],
@@ -2852,9 +2930,660 @@ if (targetIdx >= 0) {
       const next = ui.selectedPlanIdx + delta;
       if (next >= 0 && next < plans.length) {
         ui.selectedPlanIdx = next;
+        ui.selectedAudioChipIdx = 0;
+        stopBibleTts();
         render();
       }
     }
+
+    // =========================================================================
+    // 6-A. 공동체성경읽기 스타일 성경듣기 (개역개정 · 새번역 · 66권 자동 파서)
+    // =========================================================================
+    const BIBLE_BOOKS_66 = [
+      { name: '창세기', code: 'gen', yv: 'GEN', max: 50, aliases: ['창세기', '창'] },
+      { name: '출애굽기', code: 'exo', yv: 'EXO', max: 40, aliases: ['출애굽기', '출'] },
+      { name: '레위기', code: 'lev', yv: 'LEV', max: 27, aliases: ['레위기', '레'] },
+      { name: '민수기', code: 'num', yv: 'NUM', max: 36, aliases: ['민수기', '민'] },
+      { name: '신명기', code: 'deu', yv: 'DEU', max: 34, aliases: ['신명기', '신'] },
+      { name: '여호수아', code: 'jos', yv: 'JOS', max: 24, aliases: ['여호수아', '수'] },
+      { name: '사사기', code: 'jdg', yv: 'JDG', max: 21, aliases: ['사사기', '삿'] },
+      { name: '룻기', code: 'rut', yv: 'RUT', max: 4, aliases: ['룻기', '룻'] },
+      { name: '사무엘상', code: '1sa', yv: '1SA', max: 31, aliases: ['사무엘상', '삼상'] },
+      { name: '사무엘하', code: '2sa', yv: '2SA', max: 24, aliases: ['사무엘하', '삼하'] },
+      { name: '열왕기상', code: '1ki', yv: '1KI', max: 22, aliases: ['열왕기상', '왕상'] },
+      { name: '열왕기하', code: '2ki', yv: '2KI', max: 25, aliases: ['열왕기하', '왕하'] },
+      { name: '역대상', code: '1ch', yv: '1CH', max: 29, aliases: ['역대상', '대상'] },
+      { name: '역대하', code: '2ch', yv: '2CH', max: 36, aliases: ['역대하', '대하'] },
+      { name: '에스라', code: 'ezr', yv: 'EZR', max: 10, aliases: ['에스라', '스'] },
+      { name: '느헤미야', code: 'neh', yv: 'NEH', max: 13, aliases: ['느헤미야', '느'] },
+      { name: '에스더', code: 'est', yv: 'EST', max: 10, aliases: ['에스더', '에'] },
+      { name: '욥기', code: 'job', yv: 'JOB', max: 42, aliases: ['욥기', '욥'] },
+      { name: '시편', code: 'psa', yv: 'PSA', max: 150, aliases: ['시편', '시'] },
+      { name: '잠언', code: 'pro', yv: 'PRO', max: 31, aliases: ['잠언', '잠'] },
+      { name: '전도서', code: 'ecc', yv: 'ECC', max: 12, aliases: ['전도서', '전'] },
+      { name: '아가', code: 'sng', yv: 'SNG', max: 8, aliases: ['아가', '아가서', '아'] },
+      { name: '이사야', code: 'isa', yv: 'ISA', max: 66, aliases: ['이사야', '사'] },
+      { name: '예레미야', code: 'jer', yv: 'JER', max: 52, aliases: ['예레미야', '렘'] },
+      { name: '예레미야애가', code: 'lam', yv: 'LAM', max: 5, aliases: ['예레미야애가', '애가', '애'] },
+      { name: '에스겔', code: 'ezk', yv: 'EZK', max: 48, aliases: ['에스겔', '겔'] },
+      { name: '다니엘', code: 'dan', yv: 'DAN', max: 12, aliases: ['다니엘', '단'] },
+      { name: '호세아', code: 'hos', yv: 'HOS', max: 14, aliases: ['호세아', '호'] },
+      { name: '요엘', code: 'jol', yv: 'JOL', max: 3, aliases: ['요엘', '욜'] },
+      { name: '아모스', code: 'amo', yv: 'AMO', max: 9, aliases: ['아모스', '암'] },
+      { name: '오바댜', code: 'oba', yv: 'OBA', max: 1, aliases: ['오바댜', '옵'] },
+      { name: '요나', code: 'jnh', yv: 'JON', max: 4, aliases: ['요나', '욘'] },
+      { name: '미가', code: 'mic', yv: 'MIC', max: 7, aliases: ['미가', '미'] },
+      { name: '나훔', code: 'nam', yv: 'NAM', max: 3, aliases: ['나훔', '나'] },
+      { name: '하박국', code: 'hab', yv: 'HAB', max: 3, aliases: ['하박국', '합'] },
+      { name: '스바냐', code: 'zep', yv: 'ZEP', max: 3, aliases: ['스바냐', '습'] },
+      { name: '학개', code: 'hag', yv: 'HAG', max: 2, aliases: ['학개', '학'] },
+      { name: '스가랴', code: 'zec', yv: 'ZEC', max: 14, aliases: ['스가랴', '슥'] },
+      { name: '말라기', code: 'mal', yv: 'MAL', max: 4, aliases: ['말라기', '말'] },
+      { name: '마태복음', code: 'mat', yv: 'MAT', max: 28, aliases: ['마태복음', '마태복음서', '마'] },
+      { name: '마가복음', code: 'mrk', yv: 'MRK', max: 16, aliases: ['마가복음', '마가복음서', '막'] },
+      { name: '누가복음', code: 'luk', yv: 'LUK', max: 24, aliases: ['누가복음', '누가복음서', '눅'] },
+      { name: '요한복음', code: 'jhn', yv: 'JHN', max: 21, aliases: ['요한복음', '요한복음서', '요'] },
+      { name: '사도행전', code: 'act', yv: 'ACT', max: 28, aliases: ['사도행전', '행'] },
+      { name: '로마서', code: 'rom', yv: 'ROM', max: 16, aliases: ['로마서', '롬'] },
+      { name: '고린도전서', code: '1co', yv: '1CO', max: 16, aliases: ['고린도전서', '고전'] },
+      { name: '고린도후서', code: '2co', yv: '2CO', max: 13, aliases: ['고린도후서', '고후'] },
+      { name: '갈라디아서', code: 'gal', yv: 'GAL', max: 6, aliases: ['갈라디아서', '갈'] },
+      { name: '에베소서', code: 'eph', yv: 'EPH', max: 6, aliases: ['에베소서', '엡'] },
+      { name: '빌립보서', code: 'php', yv: 'PHP', max: 4, aliases: ['빌립보서', '빌'] },
+      { name: '골로새서', code: 'col', yv: 'COL', max: 4, aliases: ['골로새서', '골'] },
+      { name: '데살로니가전서', code: '1th', yv: '1TH', max: 5, aliases: ['데살로니가전서', '살전'] },
+      { name: '데살로니가후서', code: '2th', yv: '2TH', max: 3, aliases: ['데살로니가후서', '살후'] },
+      { name: '디모데전서', code: '1ti', yv: '1TI', max: 6, aliases: ['디모데전서', '딤전'] },
+      { name: '디모데후서', code: '2ti', yv: '2TI', max: 4, aliases: ['디모데후서', '딤후'] },
+      { name: '디도서', code: 'tit', yv: 'TIT', max: 3, aliases: ['디도서', '딛'] },
+      { name: '빌레몬서', code: 'phm', yv: 'PHM', max: 1, aliases: ['빌레몬서', '몬'] },
+      { name: '히브리서', code: 'heb', yv: 'HEB', max: 13, aliases: ['히브리서', '히'] },
+      { name: '야고보서', code: 'jas', yv: 'JAS', max: 5, aliases: ['야고보서', '약'] },
+      { name: '베드로전서', code: '1pe', yv: '1PE', max: 5, aliases: ['베드로전서', '벧전'] },
+      { name: '베드로후서', code: '2pe', yv: '2PE', max: 3, aliases: ['베드로후서', '벧후'] },
+      { name: '요한1서', code: '1jn', yv: '1JN', max: 5, aliases: ['요한1서', '요한일서', '요일'] },
+      { name: '요한2서', code: '2jn', yv: '2JN', max: 1, aliases: ['요한2서', '요한이서', '요이'] },
+      { name: '요한3서', code: '3jn', yv: '3JN', max: 1, aliases: ['요한3서', '요한삼서', '요삼'] },
+      { name: '유다서', code: 'jud', yv: 'JUD', max: 1, aliases: ['유다서', '유'] },
+      { name: '요한계시록', code: 'rev', yv: 'REV', max: 22, aliases: ['요한계시록', '계시록', '계'] }
+    ];
+
+    const bibleAudioRuntime = {
+      open: false,
+      minimized: false,
+      planId: null,
+      passageTitle: '',
+      items: [],
+      itemIdx: 0,
+      version: 'GAE',
+      sex: 'm',
+      customUrl: ''
+    };
+
+    function getBibleAudioPrefs() {
+      if (!state.bibleAudioPrefs) {
+        state.bibleAudioPrefs = { version: 'GAE', sex: 'm', ttsRate: 1.0 };
+      }
+      return state.bibleAudioPrefs;
+    }
+
+    function setBibleAudioPref(key, value) {
+      const prefs = getBibleAudioPrefs();
+      prefs[key] = value;
+      saveState();
+      if (bibleAudioRuntime.open && (key === 'version' || key === 'sex')) {
+        bibleAudioRuntime[key] = value;
+        updateBibleAudioDock();
+      }
+      render();
+    }
+
+    function findBibleBookByName(rawName) {
+      const cleaned = String(rawName || '').replace(/\s+/g, '');
+      if (!cleaned) return null;
+      // 긴 별칭 우선 매칭 (예: '예레미야애가'가 '예레미야'보다 먼저 매칭되도록)
+      let best = null;
+      let bestLen = 0;
+      for (const b of BIBLE_BOOKS_66) {
+        for (const alias of b.aliases) {
+          if (cleaned === alias) return b;
+          if (cleaned.startsWith(alias) && alias.length > bestLen) {
+            best = b;
+            bestLen = alias.length;
+          }
+        }
+      }
+      return best;
+    }
+
+    function parsePassageToAudioItems(passageTitle) {
+      const raw = String(passageTitle || '').trim();
+      if (!raw) return [];
+
+      // 특수 복합 표기 확장: "요한2·3서·유다서" -> "요한2서, 요한3서, 유다서"
+      const normalized = raw
+        .replace(/요한\s*2\s*[·,]\s*3\s*서/g, '요한2서, 요한3서')
+        .replace(/요한\s*1\s*[·,]\s*2\s*[·,]\s*3\s*서/g, '요한1서, 요한2서, 요한3서')
+        .replace(/고린도\s*전\s*[·,]\s*후\s*서/g, '고린도전서, 고린도후서')
+        .replace(/데살로니가\s*전\s*[·,]\s*후\s*서/g, '데살로니가전서, 데살로니가후서')
+        .replace(/디모데\s*전\s*[·,]\s*후\s*서/g, '디모데전서, 디모데후서')
+        .replace(/베드로\s*전\s*[·,]\s*후\s*서/g, '베드로전서, 베드로후서');
+
+      const segments = normalized.split(/[·,/]+/).map(s => s.trim()).filter(Boolean);
+      const items = [];
+
+      for (const seg of segments) {
+        // 책 이름 + 범위 분리
+        const m = seg.match(/^([가-힣0-9\s]+?)(?:\s+(\d+)(?::(\d+))?(?:\s*[-~]\s*(\d+)(?::(\d+))?)?\s*장?)?$/);
+        if (!m) continue;
+        const book = findBibleBookByName(m[1]);
+        if (!book) continue;
+
+        let startChap = 1;
+        let endChap = 1;
+        if (m[2]) {
+          startChap = Math.max(1, Math.min(book.max, parseInt(m[2], 10) || 1));
+          if (m[4]) {
+            if (m[3] && !m[5]) {
+              // 예: 요한일서 1:5~10 -> 같은 장 내 절 범위
+              endChap = startChap;
+            } else {
+              // 예: 마가복음 1:1-2:12 또는 시편 1-3장
+              endChap = Math.max(startChap, Math.min(book.max, parseInt(m[4], 10) || startChap));
+            }
+          } else {
+            endChap = startChap;
+          }
+        } else {
+          startChap = 1;
+          endChap = book.max;
+        }
+
+        const chapText = startChap === endChap ? `${startChap}장` : `${startChap}~${endChap}장`;
+        items.push({
+          name: book.name,
+          code: book.code,
+          yv: book.yv,
+          startChap,
+          endChap,
+          label: `${book.name} ${chapText}`,
+          shortLabel: (items.length > 0 || segments.length > 1 || startChap === endChap) ? `${book.name} ${chapText}` : `전체 (${chapText})`
+        });
+      }
+
+      return items;
+    }
+
+    function getAudioChipsForPlan(plan) {
+      const baseItems = parsePassageToAudioItems(plan?.passage_title || '');
+      if (baseItems.length === 0) return [];
+      if (baseItems.length > 1) return baseItems;
+
+      // 단일 책이면서 2장 이상이면 [전체 연속듣기, 1장, 2장, ...] 칩 제공
+      const main = baseItems[0];
+      const chips = [main];
+      const span = main.endChap - main.startChap + 1;
+      if (span >= 2 && span <= 6) {
+        for (let c = main.startChap; c <= main.endChap; c++) {
+          chips.push({
+            name: main.name,
+            code: main.code,
+            yv: main.yv,
+            startChap: c,
+            endChap: c,
+            label: `${main.name} ${c}장`,
+            shortLabel: `${c}장`
+          });
+        }
+      }
+      return chips;
+    }
+
+    function buildBskoreaListenUrl(item, version = 'GAE', sex = 'm') {
+      const v = version === 'SAENEW' ? 'SAENEW' : 'GAE';
+      const s = sex === 'w' ? 'w' : 'm';
+      return `https://www.bskorea.or.kr/bible/listen.php?version=${v}&book=${item.code}&chap=${item.startChap}&chap2=${item.endChap}&sex=${s}`;
+    }
+
+    function buildBskoreaReadUrl(item, version = 'GAE') {
+      const v = version === 'SAENEW' ? 'SAENEW' : 'GAE';
+      return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=${v}&book=${item.code}&chap=${item.startChap}`;
+    }
+
+    function buildYouVersionRnksvUrl(item) {
+      return `https://www.bible.com/bible/142/${item.yv}.${item.startChap}.RNKSV`;
+    }
+
+    function buildYouTubeBibleSearchUrl(item, version = 'GAE') {
+      const q = version === 'SAENEW'
+        ? `새번역 성경듣기 ${item.name} ${item.startChap}장`
+        : `공동체성경읽기 드라마바이블 ${item.name} ${item.startChap}장`;
+      return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+    }
+
+    function extractYouTubeEmbedUrl(url) {
+      const raw = String(url || '').trim();
+      if (!raw) return '';
+      const m = raw.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+      if (m) return `https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0`;
+      const pl = raw.match(/[?&]list=([A-Za-z0-9_-]+)/);
+      if (pl && raw.includes('youtube.com')) return `https://www.youtube.com/embed/videoseries?list=${pl[1]}`;
+      return '';
+    }
+
+    function getCustomAudioUrlForPlan(plan, version) {
+      if (!plan) return '';
+      if (version === 'SAENEW') {
+        return String(plan.audio_rnksv_url || plan.audio_saenew_url || '').trim();
+      }
+      return String(plan.audio_krv_url || plan.audio_gae_url || plan.audio_url || '').trim();
+    }
+
+    function selectAudioChip(idx) {
+      ui.selectedAudioChipIdx = idx;
+      if (bibleAudioRuntime.open) {
+        const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+        const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+        if (bibleAudioRuntime.planId === plan.plan_id) {
+          bibleAudioRuntime.itemIdx = idx;
+          updateBibleAudioDock();
+        }
+      }
+      render();
+    }
+
+    function openBibleAudioPlayer(forcedVersion) {
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+      const chips = getAudioChipsForPlan(plan);
+      if (chips.length === 0) {
+        showToast('오늘 본문에서 성경 권/장 정보를 찾지 못했습니다.', 'info');
+        return;
+      }
+
+      const prefs = getBibleAudioPrefs();
+      if (forcedVersion === 'GAE' || forcedVersion === 'SAENEW') {
+        prefs.version = forcedVersion;
+        saveState();
+      }
+
+      const idx = Math.min(ui.selectedAudioChipIdx || 0, chips.length - 1);
+      stopBibleTts();
+
+      bibleAudioRuntime.open = true;
+      bibleAudioRuntime.minimized = false;
+      bibleAudioRuntime.planId = plan.plan_id;
+      bibleAudioRuntime.passageTitle = plan.passage_title;
+      bibleAudioRuntime.items = chips;
+      bibleAudioRuntime.itemIdx = idx;
+      bibleAudioRuntime.version = prefs.version;
+      bibleAudioRuntime.sex = prefs.sex;
+      bibleAudioRuntime.customUrl = getCustomAudioUrlForPlan(plan, prefs.version);
+
+      updateBibleAudioDock();
+      render();
+    }
+
+    function scaleBibleAudioIframe() {
+      const outer = document.getElementById('dock-frame-outer');
+      const scaler = document.getElementById('dock-frame-scaler');
+      const iframe = document.getElementById('dock-audio-iframe');
+      if (!outer || !scaler || !iframe) return;
+      const availW = outer.clientWidth || 360;
+      const isYoutube = Boolean(extractYouTubeEmbedUrl(bibleAudioRuntime.customUrl));
+      if (isYoutube) {
+        scaler.style.width = '100%';
+        scaler.style.transform = 'none';
+        scaler.style.height = '220px';
+        iframe.style.marginTop = '0px';
+        iframe.style.height = '220px';
+        outer.style.height = '220px';
+        return;
+      }
+      const baseW = 560;
+      const cropTop = 190;
+      const visibleH = 330;
+      const scale = Math.min(1, availW / baseW);
+      scaler.style.width = `${baseW}px`;
+      scaler.style.transform = `scale(${scale})`;
+      scaler.style.height = `${Math.round(visibleH * scale)}px`;
+      iframe.style.marginTop = `-${cropTop}px`;
+      iframe.style.height = `${cropTop + visibleH}px`;
+      outer.style.height = `${Math.min(255, Math.max(195, Math.round(visibleH * scale)))}px`;
+    }
+
+    function updateBibleAudioDock() {
+      const dock = document.getElementById('bible-audio-dock');
+      const body = document.getElementById('dock-body');
+      const badge = document.getElementById('dock-version-badge');
+      const titleEl = document.getElementById('dock-title');
+      const subEl = document.getElementById('dock-subtitle');
+      const switchVerBtn = document.getElementById('dock-switch-ver-btn');
+      const toggleBtn = document.getElementById('dock-toggle-btn');
+      const voiceBtn = document.getElementById('dock-voice-btn');
+      const chipsWrap = document.getElementById('dock-chips');
+      const iframe = document.getElementById('dock-audio-iframe');
+      const scaler = document.getElementById('dock-frame-scaler');
+      const customWrap = document.getElementById('dock-custom-audio-wrap');
+      const nativeAudio = document.getElementById('dock-native-audio');
+      const readLink = document.getElementById('dock-read-link');
+      const popupLink = document.getElementById('dock-popup-link');
+
+      if (!dock) return;
+      if (!bibleAudioRuntime.open || !bibleAudioRuntime.items.length) {
+        dock.classList.add('hidden');
+        if (iframe) iframe.src = 'about:blank';
+        if (nativeAudio) { nativeAudio.pause(); nativeAudio.removeAttribute('src'); }
+        return;
+      }
+
+      dock.classList.remove('hidden');
+      const item = bibleAudioRuntime.items[bibleAudioRuntime.itemIdx] || bibleAudioRuntime.items[0];
+      const isSaenew = bibleAudioRuntime.version === 'SAENEW';
+      const verLabel = isSaenew ? '새번역' : '개역개정';
+      const voiceLabel = bibleAudioRuntime.sex === 'w' ? '여성 성우' : '남성 성우';
+
+      if (badge) badge.textContent = verLabel;
+      if (titleEl) titleEl.textContent = item.label;
+      if (subEl) subEl.textContent = `대한성서공회 ${verLabel} · ${voiceLabel} · 연속재생`;
+      if (switchVerBtn) switchVerBtn.textContent = isSaenew ? '개역개정 전환' : '새번역 전환';
+      if (voiceBtn) voiceBtn.textContent = bibleAudioRuntime.sex === 'w' ? '🎙️ 여성 성우' : '🎙️ 남성 성우';
+      if (toggleBtn) toggleBtn.textContent = bibleAudioRuntime.minimized ? '펼치기' : '접기';
+
+      if (body) {
+        if (bibleAudioRuntime.minimized) {
+          body.style.height = '0px';
+          body.style.overflow = 'hidden';
+          body.style.opacity = '0';
+          body.style.pointerEvents = 'none';
+        } else {
+          body.style.height = 'auto';
+          body.style.overflow = 'visible';
+          body.style.opacity = '1';
+          body.style.pointerEvents = 'auto';
+        }
+      }
+
+      if (chipsWrap) {
+        chipsWrap.innerHTML = bibleAudioRuntime.items.map((it, idx) => `
+          <button type="button" onclick="selectDockBibleItem(${idx})"
+            class="text-[10px] font-bold px-2 py-1 rounded-lg transition ${
+              idx === bibleAudioRuntime.itemIdx
+                ? 'bg-[#3B4D7A] text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">${escapeHtml(it.shortLabel || it.label)}</button>
+        `).join('');
+      }
+
+      const listenUrl = buildBskoreaListenUrl(item, bibleAudioRuntime.version, bibleAudioRuntime.sex);
+      const readUrl = buildBskoreaReadUrl(item, bibleAudioRuntime.version);
+      if (readLink) {
+        readLink.href = readUrl;
+        readLink.textContent = `📖 ${verLabel} 본문 보기`;
+      }
+      if (popupLink) popupLink.href = listenUrl;
+
+      const customUrl = bibleAudioRuntime.customUrl;
+      const ytEmbed = extractYouTubeEmbedUrl(customUrl);
+      if (ytEmbed) {
+        if (customWrap) customWrap.classList.add('hidden');
+        if (scaler) scaler.classList.remove('hidden');
+        if (iframe && iframe.dataset.loadedUrl !== ytEmbed) {
+          iframe.dataset.loadedUrl = ytEmbed;
+          iframe.src = ytEmbed;
+        }
+      } else if (customUrl && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(customUrl)) {
+        if (scaler) scaler.classList.add('hidden');
+        if (customWrap) customWrap.classList.remove('hidden');
+        if (nativeAudio && nativeAudio.src !== customUrl) {
+          nativeAudio.src = customUrl;
+          nativeAudio.play().catch(() => {});
+        }
+      } else {
+        if (customWrap) customWrap.classList.add('hidden');
+        if (scaler) scaler.classList.remove('hidden');
+        if (iframe && iframe.dataset.loadedUrl !== listenUrl) {
+          iframe.dataset.loadedUrl = listenUrl;
+          iframe.src = listenUrl;
+        }
+      }
+
+      requestAnimationFrame(scaleBibleAudioIframe);
+    }
+
+    function selectDockBibleItem(idx) {
+      if (idx < 0 || idx >= bibleAudioRuntime.items.length) return;
+      bibleAudioRuntime.itemIdx = idx;
+      ui.selectedAudioChipIdx = idx;
+      updateBibleAudioDock();
+      render();
+    }
+
+    function switchDockBibleVersion() {
+      const next = bibleAudioRuntime.version === 'SAENEW' ? 'GAE' : 'SAENEW';
+      const prefs = getBibleAudioPrefs();
+      prefs.version = next;
+      saveState();
+      bibleAudioRuntime.version = next;
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans.find(p => p.plan_id === bibleAudioRuntime.planId);
+      bibleAudioRuntime.customUrl = getCustomAudioUrlForPlan(plan, next);
+      updateBibleAudioDock();
+      render();
+      showToast(next === 'SAENEW' ? '새번역 성경듣기로 전환했습니다.' : '개역개정 성경듣기로 전환했습니다.', 'info');
+    }
+
+    function toggleDockBibleVoice() {
+      const next = bibleAudioRuntime.sex === 'w' ? 'm' : 'w';
+      const prefs = getBibleAudioPrefs();
+      prefs.sex = next;
+      saveState();
+      bibleAudioRuntime.sex = next;
+      updateBibleAudioDock();
+      render();
+      showToast(next === 'w' ? '여성 성우 음색으로 전환했습니다.' : '남성 성우 음색으로 전환했습니다.', 'info');
+    }
+
+    function toggleBibleAudioDockMinimize() {
+      bibleAudioRuntime.minimized = !bibleAudioRuntime.minimized;
+      updateBibleAudioDock();
+    }
+
+    function closeBibleAudioDock() {
+      bibleAudioRuntime.open = false;
+      bibleAudioRuntime.minimized = false;
+      const iframe = document.getElementById('dock-audio-iframe');
+      if (iframe) {
+        iframe.dataset.loadedUrl = '';
+        iframe.src = 'about:blank';
+      }
+      updateBibleAudioDock();
+      render();
+    }
+
+    // 앱 내 본문이 직접 입력된 날(12월 묵상 등)을 위한 내장 음성 낭독(Web Speech API)
+    function hasDirectBibleVerses(plan) {
+      const txt = String(plan?.bible_text || '').trim();
+      if (!txt) return false;
+      return !txt.startsWith('📖 오늘의 바이블55 읽기 범위');
+    }
+
+    function stopBibleTts() {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+      ui.ttsSpeaking = false;
+    }
+
+    function toggleBibleTts() {
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저에서는 화면 본문 직접 낭독을 지원하지 않습니다.', 'error');
+        return;
+      }
+      if (ui.ttsSpeaking) {
+        stopBibleTts();
+        render();
+        return;
+      }
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+      const txt = String(plan?.bible_text || '').trim();
+      if (!txt) return;
+
+      stopBibleTts();
+      const prefs = getBibleAudioPrefs();
+      const utter = new SpeechSynthesisUtterance(`${plan.passage_title}. ${txt.replace(/\n+/g, '. ')}`);
+      utter.lang = 'ko-KR';
+      utter.rate = Number(prefs.ttsRate) || 1.0;
+      utter.onend = () => { ui.ttsSpeaking = false; render(); };
+      utter.onerror = () => { ui.ttsSpeaking = false; render(); };
+      ui.ttsSpeaking = true;
+      window.speechSynthesis.speak(utter);
+      render();
+    }
+
+    function cycleBibleTtsRate() {
+      const rates = [0.85, 1.0, 1.2, 1.4];
+      const prefs = getBibleAudioPrefs();
+      const curIdx = rates.findIndex(r => Math.abs(r - (Number(prefs.ttsRate) || 1.0)) < 0.05);
+      prefs.ttsRate = rates[(curIdx + 1) % rates.length];
+      saveState();
+      if (ui.ttsSpeaking) {
+        stopBibleTts();
+        toggleBibleTts();
+      } else {
+        render();
+      }
+    }
+
+    function renderBibleAudioCard(plan) {
+      const chips = getAudioChipsForPlan(plan);
+      if (chips.length === 0) return '';
+
+      const prefs = getBibleAudioPrefs();
+      const isSaenew = prefs.version === 'SAENEW';
+      const verLabel = isSaenew ? '새번역' : '개역개정';
+      const selIdx = Math.min(ui.selectedAudioChipIdx || 0, chips.length - 1);
+      const selectedItem = chips[selIdx] || chips[0];
+      const isPlayingCurrent = bibleAudioRuntime.open && bibleAudioRuntime.planId === plan.plan_id;
+      const readUrl = buildBskoreaReadUrl(selectedItem, prefs.version);
+      const ytUrl = buildYouTubeBibleSearchUrl(selectedItem, prefs.version);
+      const yvUrl = buildYouVersionRnksvUrl(selectedItem);
+      const hasDirectText = hasDirectBibleVerses(plan);
+
+      return `
+        <div class="rounded-2xl bg-gradient-to-br from-[#F4F6FC] via-white to-[#EEF2FF] border border-[#3B4D7A]/20 p-3.5 space-y-3">
+          <!-- 상단 제목 + 번역본 토글 (공동체성경읽기 스타일) -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <span class="w-7 h-7 rounded-xl bg-[#3B4D7A] text-white flex items-center justify-center text-sm shadow-sm">🎧</span>
+              <div>
+                <p class="text-xs font-bold text-slate-900 leading-tight">말씀 듣기</p>
+                <p class="text-[10px] text-slate-500">개역개정 · 새번역 오디오 성경</p>
+              </div>
+            </div>
+
+            <!-- 개역개정 / 새번역 세그먼트 스위치 -->
+            <div class="inline-flex bg-slate-200/80 p-0.5 rounded-xl" role="group" aria-label="성경 번역본 선택">
+              <button type="button" onclick="setBibleAudioPref('version', 'GAE')"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                  !isSaenew
+                    ? 'bg-[#3B4D7A] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }">개역개정</button>
+              <button type="button" onclick="setBibleAudioPref('version', 'SAENEW')"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                  isSaenew
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }">새번역</button>
+            </div>
+          </div>
+
+          <!-- 성우 음색 선택 + 장/권 선택 칩 -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1 flex-wrap">
+              ${chips.map((c, idx) => `
+                <button type="button" onclick="selectAudioChip(${idx})"
+                  class="text-[11px] font-bold px-2.5 py-1 rounded-lg border transition ${
+                    idx === selIdx
+                      ? 'bg-[#3B4D7A] text-white border-[#3B4D7A] shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }">${escapeHtml(c.shortLabel || c.label)}</button>
+              `).join('')}
+            </div>
+
+            <div class="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5 shrink-0">
+              <button type="button" onclick="setBibleAudioPref('sex', 'm')"
+                class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${prefs.sex !== 'w' ? 'bg-slate-800 text-white' : 'text-slate-500'}">남성</button>
+              <button type="button" onclick="setBibleAudioPref('sex', 'w')"
+                class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${prefs.sex === 'w' ? 'bg-rose-600 text-white' : 'text-slate-500'}">여성</button>
+            </div>
+          </div>
+
+          <!-- 메인 재생 버튼 -->
+          <button type="button" onclick="openBibleAudioPlayer()"
+            class="w-full py-3 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 shadow-sm ${
+              isPlayingCurrent
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : (isSaenew ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : 'bg-[#2B3A67] hover:bg-[#1F2C52] text-white')
+            }">
+            <span>${isPlayingCurrent ? '🎧' : '▶'}</span>
+            <span>${
+              isPlayingCurrent
+                ? `듣는 중 · ${escapeHtml(selectedItem.label)} (${verLabel})`
+                : `${verLabel}으로 바로 듣기 · ${escapeHtml(selectedItem.label)}`
+            }</span>
+          </button>
+
+          <!-- 보조 바로가기 (공식 본문 + 드라마바이블/YouVersion/유튜브) -->
+          <div class="grid ${isSaenew ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
+            <a href="${readUrl}" target="_blank" rel="noopener noreferrer"
+              class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-[11px] font-bold text-slate-700 transition text-center">
+              <span>📖</span><span>${verLabel} 본문</span>
+            </a>
+            ${!isSaenew ? `
+              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
+                class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700 transition text-center">
+                <span>🎭</span><span>드라마바이블(유튜브)</span>
+              </a>
+            ` : `
+              <a href="${yvUrl}" target="_blank" rel="noopener noreferrer"
+                class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-[11px] font-bold text-slate-700 transition text-center">
+                <span>📱</span><span>YouVersion</span>
+              </a>
+              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
+                class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-[11px] font-bold text-slate-700 transition text-center">
+                <span>▶</span><span>유튜브 새번역</span>
+              </a>
+            `}
+          </div>
+
+          ${hasDirectText ? `
+            <div class="pt-1.5 border-t border-slate-200/70 flex items-center justify-between gap-2">
+              <button type="button" onclick="toggleBibleTts()"
+                class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition ${
+                  ui.ttsSpeaking
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }">
+                ${ui.ttsSpeaking ? '⏹ 화면 본문 낭독 멈춤' : '🔊 화면 본문 바로 읽어주기'}
+              </button>
+              <button type="button" onclick="cycleBibleTtsRate()"
+                class="text-[10px] font-bold px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500">
+                속도 ${Number(prefs.ttsRate || 1.0).toFixed(2).replace(/\.00$/, '.0')}x
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    window.addEventListener('resize', () => {
+      if (bibleAudioRuntime.open && !bibleAudioRuntime.minimized) {
+        scaleBibleAudioIframe();
+      }
+    });
 
     function toggleBibleText() {
       ui.bibleExpanded = !ui.bibleExpanded;
@@ -3250,6 +3979,8 @@ const isDone = Boolean(
               <span class="text-[10px] font-bold text-[#3B4D7A] bg-white px-2.5 py-1 rounded-lg border border-blue-200 shrink-0">${escapeHtml(plan.book_page || '바이블55')}</span>
             </div>
           ` : ''}
+
+          ${renderBibleAudioCard(plan)}
 
           <button type="button" onclick="toggleReadingComplete('${plan.plan_id}', '${plan.date}')"
             class="w-full py-3.5 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 ${
@@ -4889,6 +5620,8 @@ function openEditTrainingPostModal(postId) {
     // =========================================================================
     function jumpToPlan(idx) {
       ui.selectedPlanIdx = idx;
+      ui.selectedAudioChipIdx = 0;
+      stopBibleTts();
       ui.activeTab = 'today';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
