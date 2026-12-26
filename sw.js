@@ -1,7 +1,3 @@
-
-sw.js
-
-100%
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
@@ -41,4 +37,3 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-sw.js 표시 중입니다.
