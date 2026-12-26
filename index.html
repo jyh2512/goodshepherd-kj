@@ -126,13 +126,13 @@
         <span class="text-[10px] font-bold">기도</span>
       </button>
 
-      <button type="button" onclick="switchTab('news')" data-tab="news"
+     <button type="button" onclick="switchTab('news')" data-tab="news"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <span id="dot-news" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
         </svg>
-        <span class="text-[10px] font-bold">소식</span>
+        <span class="text-[10px] font-bold">주보</span>
       </button>
 
       <button type="button" onclick="switchTab('mokjang')" data-tab="mokjang"
@@ -3320,149 +3320,45 @@ function openEditPrayerModal(prayerId) {
       `;
     }
 
+   // =========================================================================
+    // 8. 탭 3: 주보 (모바일 홈페이지 bulletin.html 자동 연동 + 성도 아멘/댓글 나눔)
     // =========================================================================
-    // 8. 탭 3: 가족소식 (기도와 동일한 4단계 공개 범위)
-    // =========================================================================
-    function openAddNewsModal() {
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-slate-900">📢 가족 소식 나누기</h3>
-            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
-          </div>
-          <form onsubmit="handleAddNews(event)" class="space-y-3">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">분류</label>
-                <select id="news-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
-                  <option value="안부·일상">안부·일상</option>
-                  <option value="감사·축하">감사·축하</option>
-                  <option value="교회 소식">교회 소식</option>
-                  <option value="도움·요청">도움·요청</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">공개 범위</label>
-                <select id="news-vis" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
-                  <option value="전 가족에게">🌍 전 가족에게</option>
-                  <option value="그룹 리더에게">👥 그룹 리더에게</option>
-                  <option value="목회자에게">🔒 목회자에게</option>
-                  <option value="나만보기">👤 나만보기</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">제목</label>
-              <input id="news-title" type="text" required placeholder="소식 제목을 입력하세요"
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">내용</label>
-              <textarea id="news-content" rows="4" required placeholder="가족들과 나누고 싶은 소식을 적어주세요."
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]"></textarea>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">소식 등록하기</button>
-          </form>
-        </div>
-      `);
+    const BULLETIN_PAGE_URL = './bulletin.html';
+
+    function getWeeklyBulletinKey() {
+      // 매주 주일 날짜(YYYY-MM-DD) 기준으로 주보 확인·댓글 스레드를 자동 생성
+      const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      const day = now.getUTCDay();
+      const diff = day === 0 ? 0 : 7 - day;
+      const sunday = new Date(now.getTime() + diff * 86400000);
+      return 'BULLETIN_' + sunday.toISOString().slice(0, 10);
     }
 
-    function handleAddNews(e) {
-      e.preventDefault();
-      const user = state.currentUser || CHURCH_USERS[2];
-      const newNews = {
-        news_id: 'N' + Date.now(),
-        user_id: user.user_id,
-        user_name: user.name,
-        user_title: user.title,
-        category: document.getElementById('news-cat').value,
-        visibility: document.getElementById('news-vis').value,
-        title: document.getElementById('news-title').value.trim(),
-        content: document.getElementById('news-content').value.trim(),
-        like_count: 0,
-        created_at: '방금 전'
-      };
-      state.Family_News.unshift(newNews);
-      state.lastSeenCounts.news = getVisibleCount('news');
-      saveState();
-      postToSheet('add_news', {
-        news_id: newNews.news_id, user_id: user.user_id, author_name: user.name,
-        category: newNews.category, title: newNews.title, content: newNews.content, visibility: newNews.visibility
-      });
-      closeModal();
-      showToast('가족 소식이 등록되었습니다!');
-      render();
-    }
-function openEditNewsModal(newsId) {
-      const n = state.Family_News.find(x => x.news_id === newsId);
-      if (!n || !isAuthor(n.user_id)) return;
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-slate-900">✏️ 가족 소식 수정하기</h3>
-            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
-          </div>
-          <form onsubmit="handleEditNews(event, '${n.news_id}')" class="space-y-3">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">분류</label>
-                <select id="edit-news-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
-                  ${['안부·일상','감사·축하','교회 소식','도움·요청'].map(c => `<option value="${c}" ${n.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">공개 범위</label>
-                <select id="edit-news-vis" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
-                  ${['전 가족에게','그룹 리더에게','목회자에게','나만보기'].map(v => `<option value="${v}" ${n.visibility === v ? 'selected' : ''}>${v}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">제목</label>
-              <input id="edit-news-title" type="text" required value="${escapeHtml(n.title)}"
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">내용</label>
-              <textarea id="edit-news-content" rows="4" required
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]">${escapeHtml(n.content)}</textarea>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
-          </form>
-        </div>
-      `);
+    function ensureWeeklyBulletinThread() {
+      const weeklyId = getWeeklyBulletinKey();
+      let thread = state.Family_News.find(n => String(n.news_id) === weeklyId);
+      if (!thread) {
+        const dateLabel = weeklyId.replace('BULLETIN_', '');
+        thread = {
+          news_id: weeklyId,
+          user_id: 'U003',
+          user_name: '선한목자교회',
+          user_title: '주일주보',
+          category: dateLabel,
+          visibility: '전 가족에게',
+          title: `${dateLabel} 주일 주보`,
+          content: '이번 주 주일 주보가 자동 업데이트되었습니다.',
+          like_count: 0,
+          created_at: dateLabel
+        };
+        state.Family_News.unshift(thread);
+        saveState();
+      }
+      return thread;
     }
 
-    function handleEditNews(e, newsId) {
-      e.preventDefault();
-      const n = state.Family_News.find(x => x.news_id === newsId);
-      if (!n || !isAuthor(n.user_id)) return;
-      n.category = document.getElementById('edit-news-cat').value;
-      n.visibility = document.getElementById('edit-news-vis').value;
-      n.title = document.getElementById('edit-news-title').value.trim();
-      n.content = document.getElementById('edit-news-content').value.trim();
-      saveState();
-      postToSheet('update_news', {
-        news_id: n.news_id, user_id: state.currentUser.user_id,
-        category: n.category, title: n.title, content: n.content, visibility: n.visibility
-      });
-      closeModal();
-      showToast('가족 소식이 수정되었습니다.');
-      render();
-    }
-
-    function deleteNews(newsId) {
-      const n = state.Family_News.find(x => x.news_id === newsId);
-      if (!n || !isAuthor(n.user_id)) return;
-      if (!confirm('이 소식 글을 삭제하시겠습니까?')) return;
-      state.Family_News = state.Family_News.filter(x => x.news_id !== newsId);
-      state.lastSeenCounts.news = getVisibleCount('news');
-      saveState();
-      postToSheet('delete_news', { news_id: newsId, user_id: state.currentUser.user_id });
-      showToast('가족 소식이 삭제되었습니다.', 'info');
-      render();
-    }
     function likeNews(newsId) {
+      ensureWeeklyBulletinThread();
       toggleReaction('news', newsId);
     }
 
@@ -3472,6 +3368,7 @@ function openEditNewsModal(newsId) {
         openLoginModal(true);
         return;
       }
+      ensureWeeklyBulletinThread();
       const input = document.getElementById('news-comment-input-' + newsId);
       const text = input ? input.value.trim() : '';
       if (!text) return;
@@ -3496,7 +3393,7 @@ function openEditNewsModal(newsId) {
         author_name: user.name,
         content: text
       });
-      showToast('댓글이 등록되었습니다 💬');
+      showToast('주보 나눔 댓글이 등록되었습니다 💬');
       render();
     }
 
@@ -3515,98 +3412,76 @@ function openEditNewsModal(newsId) {
     }
 
     function renderNewsTab() {
-      const list = state.Family_News.filter(n => {
-        if (!canViewVisibility(n.visibility, n.user_id)) return false;
-        if (ui.newsFilter !== 'all' && n.visibility !== ui.newsFilter) return false;
-        return true;
-      });
-
-      const filters = [
-        { id: 'all', label: '전체' },
-        { id: '전 가족에게', label: '🌍 전 가족' },
-        { id: '그룹 리더에게', label: '👥 리더' },
-        { id: '목회자에게', label: '🔒 목회자' },
-        { id: '나만보기', label: '👤 나만보기' }
-      ];
+      const thread = ensureWeeklyBulletinThread();
+      const comments = (state.News_Comments || []).filter(c => String(c.news_id) === String(thread.news_id));
+      const cacheBustUrl = `${BULLETIN_PAGE_URL}?v=${thread.category}`;
 
       return `
         <section class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">가족 소식 공유</h2>
-            <p class="text-[11px] text-slate-500">기쁜 일, 안부, 교회 공지를 범위별로 나눕니다.</p>
+            <h2 class="text-base font-bold text-slate-900">📰 선한목자교회 주일 주보</h2>
+            <p class="text-[11px] text-slate-500">매주 토요일 자동 업데이트되는 최신 주보입니다.</p>
           </div>
-          <button type="button" onclick="openAddNewsModal()"
-            class="px-3.5 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shadow-sm shrink-0">+ 소식 올리기</button>
+          <a href="${cacheBustUrl}" target="_blank" rel="noopener"
+            class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shadow-sm shrink-0 hover:bg-[#2F3E64] transition">
+            🔍 크게 보기
+          </a>
         </section>
 
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          ${filters.map(f => `
-            <button type="button" onclick="ui.newsFilter='${f.id}'; render();"
-              class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
-                ui.newsFilter === f.id ? 'bg-[#3B4D7A] text-white' : 'bg-white text-slate-600 border border-slate-200'
-              }">${f.label}</button>
-          `).join('')}
-        </div>
+        <!-- 자동 연동 주보 뷰어 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <iframe
+            src="${cacheBustUrl}"
+            title="선한목자교회 주일 주보"
+            class="w-full h-[64vh] min-h-[480px] border-0 bg-white"
+            loading="lazy">
+          </iframe>
 
-        <section class="space-y-3">
-          ${list.length === 0 ? `
-            <div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">표시할 소식이 없습니다.</div>
-          ` : list.map(n => {
-            const comments = (state.News_Comments || []).filter(c => String(c.news_id) === String(n.news_id));
-            return `
-            <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHtml(n.category)}</span>
-                ${visibilityBadge(n.visibility)}
-              </div>
-              <h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>
-              <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(n.content)}</p>
-              <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
-                <span class="text-[11px] text-slate-400">${escapeHtml(n.user_name)} (${escapeHtml(n.user_title)}) · ${escapeHtml(formatDateTime24(n.created_at))}</span>
-                <div class="flex items-center gap-1.5">
-                  ${isAuthor(n.user_id) ? `
-                    <button type="button" onclick="openEditNewsModal('${n.news_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
-                    <button type="button" onclick="deleteNews('${n.news_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
-                  ` : ''}
-                  <span class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600">💬 댓글 ${comments.length}</span>
-                  <button type="button" onclick="likeNews('${n.news_id}')"
-                    class="text-xs font-bold px-3 py-1.5 rounded-xl ${hasReacted('news', n.news_id) ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-600 hover:bg-rose-100'}">♥ 공감 ${n.like_count || 0}</button>
-                </div>
-              </div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[11px] text-slate-500">화면이 작으면 우측 상단 <strong>크게 보기</strong>를 눌러주세요.</span>
+            <button type="button" onclick="likeNews('${thread.news_id}')"
+              class="text-xs font-bold px-3.5 py-1.5 rounded-xl transition ${
+                hasReacted('news', thread.news_id)
+                  ? 'bg-[#3B4D7A] text-white shadow-sm'
+                  : 'bg-blue-50 text-[#3B4D7A] hover:bg-blue-100'
+              }">🙏 주보 확인 · 아멘 ${thread.like_count || 0}</button>
+          </div>
+        </section>
 
-              <!-- 소식 댓글 영역 -->
-              <div class="pt-2.5 border-t border-slate-100 space-y-2">
-                ${comments.length > 0 ? `
-                  <div class="space-y-1.5">
-                    ${comments.map(c => `
-                      <div class="bg-slate-50 rounded-xl px-3 py-2 text-xs flex items-start justify-between gap-2">
-                        <div class="min-w-0 flex-1">
-                          <div class="flex items-center gap-1.5">
-                            <span class="font-bold text-slate-800">${escapeHtml(c.user_name)}</span>
-                            <span class="text-[10px] text-slate-400">${escapeHtml(c.user_title)} · ${escapeHtml(formatDateTime24(c.created_at))}</span>
-                          </div>
-                          <p class="text-slate-700 mt-0.5 leading-relaxed whitespace-pre-line break-words">${escapeHtml(c.content)}</p>
-                        </div>
-                        ${isAuthor(c.user_id) ? `
-                          <button type="button" onclick="deleteNewsComment('${c.comment_id}')"
-                            class="text-[10px] font-bold text-rose-500 hover:text-rose-700 shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200">삭제</button>
-                        ` : ''}
-                      </div>
-                    `).join('')}
+        <!-- 주보 확인 및 은혜 나눔 댓글 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-slate-800">💬 이번 주 주보 나눔 (${comments.length})</h4>
+            <span class="text-[10px] text-slate-400">광고 문의나 아멘 인사를 남겨주세요</span>
+          </div>
+
+          ${comments.length > 0 ? `
+            <div class="space-y-2">
+              ${comments.map(c => `
+                <div class="bg-slate-50 rounded-xl px-3 py-2.5 text-xs flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-slate-800">${escapeHtml(c.user_name)}</span>
+                      <span class="text-[10px] text-slate-400">${escapeHtml(c.user_title)} · ${escapeHtml(formatDateTime24(c.created_at))}</span>
+                    </div>
+                    <p class="text-slate-700 mt-0.5 leading-relaxed whitespace-pre-line break-words">${escapeHtml(c.content)}</p>
                   </div>
-                ` : ''}
+                  ${isAuthor(c.user_id) ? `
+                    <button type="button" onclick="deleteNewsComment('${c.comment_id}')"
+                      class="text-[10px] font-bold text-rose-500 hover:text-rose-700 shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200">삭제</button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
 
-                <form onsubmit="addNewsComment(event, '${n.news_id}')" class="flex items-center gap-1.5">
-                  <input id="news-comment-input-${n.news_id}" type="text" required
-                    placeholder="${state.currentUser ? '따뜻한 댓글을 남겨주세요...' : '로그인 후 댓글을 작성할 수 있습니다'}"
-                    class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:bg-white focus:border-[#3B4D7A]" />
-                  <button type="submit"
-                    class="px-3 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">등록</button>
-                </form>
-              </div>
-            </article>
-            `;
-          }).join('')}
+          <form onsubmit="addNewsComment(event, '${thread.news_id}')" class="flex items-center gap-1.5">
+            <input id="news-comment-input-${thread.news_id}" type="text" required
+              placeholder="${state.currentUser ? '주보 확인 인사나 은혜를 남겨주세요...' : '로그인 후 댓글을 작성할 수 있습니다'}"
+              class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:bg-white focus:border-[#3B4D7A]" />
+            <button type="submit"
+              class="px-3.5 py-2.5 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64] active:scale-95 transition">등록</button>
+          </form>
         </section>
       `;
     }
