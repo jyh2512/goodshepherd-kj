@@ -74,6 +74,7 @@
         if (typeof render === 'function' && typeof ui !== 'undefined' && ui.activeTab === 'my') render();
       } catch (err) {
         window.__oneSignalStatus = 'error';
+        window.__oneSignalError = (err && err.message) ? err.message : String(err || '초기화 실패');
         console.error('OneSignal 초기화 오류:', err);
         if (typeof render === 'function' && typeof ui !== 'undefined' && ui.activeTab === 'my') render();
       }
@@ -1779,6 +1780,8 @@
       selectedPlanIdx: 9, // KST 2026-12-19 기준 초기 위치
       bibleExpanded: true,
       selectedAudioChipIdx: 0,
+      selectedReaderChapIdx: 0,
+      bibleReaderTall: false,
       ttsSpeaking: false,
       qtFilter: 'all',
       prayerFilter: 'all',
@@ -2270,7 +2273,7 @@ function changeNotifyTime(val) {
         return;
       }
 
-      if (ONESIGNAL_APP_ID && typeof window.OneSignalDeferred !== 'undefined') {
+      if (ONESIGNAL_APP_ID && window.__oneSignalStatus === 'ready' && typeof window.OneSignalDeferred !== 'undefined') {
         try {
           const result = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error('OneSignal SDK 응답 시간 초과')), 10000);
@@ -2314,6 +2317,20 @@ function changeNotifyTime(val) {
         } catch (err) {
           console.error('OneSignal 푸시 권한 오류:', err);
           showToast('푸시 구독 중 오류가 발생했습니다: ' + (err.message || err), 'error');
+        }
+        return;
+      }
+
+      if (window.__oneSignalStatus === 'error') {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            showToast('브라우저 알림은 허용되었습니다. 서버 푸시 연동 전까지는 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
+          } else {
+            showToast('서버 푸시가 아직 미연결 상태입니다. 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
+          }
+        } catch (e) {
+          showToast('서버 푸시가 아직 미연결 상태입니다. 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
         }
         return;
       }
@@ -2931,6 +2948,7 @@ if (targetIdx >= 0) {
       if (next >= 0 && next < plans.length) {
         ui.selectedPlanIdx = next;
         ui.selectedAudioChipIdx = 0;
+        ui.selectedReaderChapIdx = 0;
         stopBibleTts();
         render();
       }
@@ -3147,7 +3165,124 @@ if (targetIdx >= 0) {
 
     function buildBskoreaReadUrl(item, version = 'GAE') {
       const v = version === 'SAENEW' ? 'SAENEW' : 'GAE';
-      return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=${v}&book=${item.code}&chap=${item.startChap}`;
+      const ch = item.chap || item.startChap || 1;
+      return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=${v}&book=${item.code}&chap=${ch}`;
+    }
+
+    function buildBskoreaEmbedReadUrl(item, version = 'GAE') {
+      const v = version === 'SAENEW' ? 'SAENEW' : 'GAE';
+      const ch = item.chap || item.startChap || 1;
+      const fontMap = { normal: '15px', large: '17px', xlarge: '19px' };
+      const fs = fontMap[state.fontSize] || '15px';
+      return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=${v}&book=${item.code}&chap=${ch}&sec=1&cVersion=&fontSize=${fs}&fontWeight=normal#tdBible1`;
+    }
+
+    function getIndividualChaptersForPlan(plan) {
+      const items = parsePassageToAudioItems(plan?.passage_title || '');
+      const chaps = [];
+      for (const it of items) {
+        const start = it.startChap || 1;
+        const end = Math.min(it.endChap || start, start + 14);
+        for (let c = start; c <= end; c++) {
+          chaps.push({
+            name: it.name,
+            code: it.code,
+            yv: it.yv,
+            chap: c,
+            startChap: c,
+            endChap: c,
+            label: `${it.name} ${c}장`,
+            shortLabel: items.length > 1 ? `${it.name} ${c}장` : `${c}장`
+          });
+        }
+      }
+      return chaps;
+    }
+
+    function selectBibleReaderChapter(idx) {
+      ui.selectedReaderChapIdx = idx;
+      render();
+    }
+
+    function toggleBibleReaderTall() {
+      ui.bibleReaderTall = !ui.bibleReaderTall;
+      render();
+    }
+
+    function focusBibleTextReader() {
+      if (!ui.bibleExpanded) {
+        ui.bibleExpanded = true;
+        render();
+      }
+      requestAnimationFrame(() => {
+        const el = document.getElementById('inapp-bible-reader');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+
+    function renderBibleTextReader(plan) {
+      const chaps = getIndividualChaptersForPlan(plan);
+      if (chaps.length === 0) {
+        return `
+          <div class="bg-[#F8FAFC] rounded-xl p-3.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line border border-slate-100">
+            ${escapeHtml(plan.bible_text)}
+          </div>
+        `;
+      }
+      const prefs = getBibleAudioPrefs();
+      const isSaenew = prefs.version === 'SAENEW';
+      const verLabel = isSaenew ? '새번역' : '개역개정';
+      const idx = Math.min(ui.selectedReaderChapIdx || 0, chaps.length - 1);
+      const current = chaps[idx] || chaps[0];
+      const embedUrl = buildBskoreaEmbedReadUrl(current, prefs.version);
+      const externalUrl = buildBskoreaReadUrl(current, prefs.version);
+      const frameH = ui.bibleReaderTall ? 520 : 350;
+
+      return `
+        <div id="inapp-bible-reader" class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div class="bg-slate-50 px-2.5 py-2 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1 flex-wrap">
+              ${chaps.map((c, i) => `
+                <button type="button" onclick="selectBibleReaderChapter(${i})"
+                  class="text-[11px] font-bold px-2 py-1 rounded-md border leading-none transition ${
+                    i === idx
+                      ? 'bg-[#3B4D7A] text-white border-[#3B4D7A]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }">${escapeHtml(chaps.length === 1 ? c.label : c.shortLabel)}</button>
+              `).join('')}
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="setBibleAudioPref('version', '${isSaenew ? 'GAE' : 'SAENEW'}')"
+                class="text-[10px] font-bold px-2 py-1 rounded-md leading-none border transition ${
+                  isSaenew
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-blue-50 text-[#3B4D7A] border-blue-200'
+                }">${verLabel} ⇄</button>
+              <button type="button" onclick="toggleBibleReaderTall()"
+                class="text-[10px] font-bold px-2 py-1 rounded-md leading-none bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+                ${ui.bibleReaderTall ? '보통' : '크게'}
+              </button>
+              <a href="${externalUrl}" target="_blank" rel="noopener noreferrer"
+                class="text-[10px] font-bold px-2 py-1 rounded-md leading-none bg-white text-slate-500 border border-slate-200 hover:bg-slate-100">
+                ↗
+              </a>
+            </div>
+          </div>
+
+          <div class="w-full overflow-hidden bg-white relative" style="height: ${frameH}px; clip-path: inset(0); contain: layout paint;">
+            <iframe src="${embedUrl}" title="${escapeHtml(current.label)} (${verLabel})"
+              referrerpolicy="strict-origin-when-cross-origin"
+              class="border-0 block bg-white"
+              style="width: calc(100% + 345px); height: ${frameH}px;"></iframe>
+          </div>
+
+          <div class="px-2.5 py-1.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+            <span class="truncate">📖 ${escapeHtml(current.label)} · 대한성서공회 ${verLabel}</span>
+            <span class="shrink-0 whitespace-nowrap">위아래 스크롤</span>
+          </div>
+        </div>
+      `;
     }
 
     function buildYouVersionRnksvUrl(item) {
@@ -3540,10 +3675,10 @@ if (targetIdx >= 0) {
               <span>${isPlayingCurrent ? '듣는 중' : `${verLabel} 듣기`}</span>
             </button>
 
-            <a href="${readUrl}" target="_blank" rel="noopener noreferrer"
+            <button type="button" onclick="focusBibleTextReader()"
               class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-[11px] font-bold leading-none text-slate-700 whitespace-nowrap transition">
-              <span>📖</span><span>본문</span>
-            </a>
+              <span>📖</span><span>본문 보기</span>
+            </button>
 
             ${!isSaenew ? `
               <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
@@ -3950,11 +4085,15 @@ const isDone = Boolean(
             </button>
           </div>
 
-          ${ui.bibleExpanded ? `
-            <div class="bg-[#F8FAFC] rounded-xl p-3.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line border border-slate-100">
-              ${escapeHtml(plan.bible_text)}
-            </div>
-          ` : ''}
+          ${ui.bibleExpanded ? (
+            isBibleAudioEnabledForPlan(plan) && !hasDirectBibleVerses(plan)
+              ? renderBibleTextReader(plan)
+              : `
+                <div class="bg-[#F8FAFC] rounded-xl p-3.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line border border-slate-100">
+                  ${escapeHtml(plan.bible_text)}
+                </div>
+              `
+          ) : ''}
 
           ${isBible55Plan(plan) ? `
             <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -5607,6 +5746,7 @@ function openEditTrainingPostModal(postId) {
     function jumpToPlan(idx) {
       ui.selectedPlanIdx = idx;
       ui.selectedAudioChipIdx = 0;
+      ui.selectedReaderChapIdx = 0;
       stopBibleTts();
       ui.activeTab = 'today';
       render();
@@ -5717,6 +5857,14 @@ function openEditTrainingPostModal(postId) {
             class="w-full py-2.5 rounded-xl bg-[#3B4D7A] text-white font-bold text-xs hover:bg-[#2F3E64] active:scale-[0.99] transition">
             🔔 스마트폰 푸시 알림 허용하기
           </button>
+
+          ${window.__oneSignalStatus === 'error' ? `
+            <div class="rounded-xl bg-amber-50/90 border border-amber-200/90 p-2.5 text-[11px] text-amber-900 space-y-1 leading-relaxed">
+              <p class="font-bold">💡 휴대폰 알림 안내</p>
+              <p>실시간 웹 푸시 서버(OneSignal) 연결 전에도 아래 <strong>[📅 휴대폰 매일 알람 등록]</strong>을 누르시면 아이폰·안드로이드 모두 매일 정해진 시간에 알람을 받으실 수 있습니다.</p>
+              ${isAdmin() ? `<p class="text-[10px] text-amber-700 pt-0.5">관리자 진단: OneSignal App ID(${ONESIGNAL_APP_ID.slice(0, 8)}…)가 조회되지 않습니다. 새 App ID를 발급받아 연결하면 실시간 푸시도 활성화됩니다.</p>` : ''}
+            </div>
+          ` : ''}
 
           <div class="divide-y divide-slate-100">
             <div class="py-2 space-y-2">
