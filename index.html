@@ -1,10 +1,14 @@
+
+index.html
+
+
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>선한목자교회 · 말씀과 동행</title>
-
   <!-- PWA 메타태그 및 매니페스트 연결 -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -13,19 +17,15 @@
   <meta name="apple-mobile-web-app-title" content="선한목자교회" />
   <meta name="theme-color" content="#3B4D7A" />
   <meta name="description" content="선한목자교회 매일 말씀묵상 · 기도제목 · 가족소식 · 목장 · 공동체 신앙훈련 앱" />
-
   <!-- 브라우저 파비콘(SVG) 및 아이폰 홈 화면 아이콘(PNG) -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%233B4D7A'/%3E%3Cpath d='M50 22v56M32 42h36' stroke='%23FFFFFF' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="./icon.png" />
-
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
   <style>
     html {
       font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -35,7 +35,6 @@
     html.font-scale-normal { font-size: 16px; }
     html.font-scale-large { font-size: 18px; }
     html.font-scale-xlarge { font-size: 20px; }
-
     body {
       background-color: #E8ECF4;
       color: #1F2937;
@@ -43,10 +42,8 @@
       padding: 0;
       overflow-x: hidden;
     }
-
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
     @keyframes slideUp {
       from { transform: translateY(14px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
@@ -55,26 +52,28 @@
       animation: slideUp 0.2s ease-out forwards;
     }
   </style>
-
   <!-- OneSignal 웹 푸시 SDK -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.init({
-        appId: "805697bf-8feb-4fe7-8f58-dc29ad5611ad",
-        serviceWorkerPath: "/goodshepherd-kj/OneSignalSDKWorker.js",
-        serviceWorkerParam: { scope: "/goodshepherd-kj/" },
-        notifyButton: { enable: false }
-      });
+      try {
+        await OneSignal.init({
+          appId: "805697bf-8feb-4fe7-8f58-dc29ad5611ad",
+          serviceWorkerPath: "goodshepherd-kj/OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: "/goodshepherd-kj/" },
+          autoResubscribe: true,
+          notifyButton: { enable: false }
+        });
+      } catch (err) {
+        console.error('OneSignal 초기화 오류:', err);
+      }
     });
   </script>
 </head>
 <body class="min-h-screen flex justify-center items-start md:py-6">
-
   <!-- 모바일 앱 프레임 (최대 480px) -->
   <div id="app-shell" class="w-full max-w-[480px] min-h-screen md:min-h-[840px] md:rounded-[28px] bg-[#F6F7FB] md:shadow-2xl md:border md:border-slate-200/80 flex flex-col relative overflow-x-hidden">
-
     <!-- 상단 고정 헤더 -->
     <header class="sticky top-0 z-30 bg-[#3B4D7A] text-white px-4 py-3.5 flex items-center justify-between shadow-sm">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -93,7 +92,6 @@
           </div>
         </div>
       </div>
-
       <!-- 글씨 크기 3단계 조절 [가- / 가+] -->
       <div class="flex items-center gap-1 bg-white/15 rounded-xl p-1 shrink-0">
         <button type="button" onclick="adjustFontSize(-1)" aria-label="글씨 작게"
@@ -103,12 +101,10 @@
           class="px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-white/20 active:scale-95 transition">가+</button>
       </div>
     </header>
-
     <!-- 메인 콘텐츠 영역 -->
     <main id="main-content" class="flex-1 px-4 pt-4 pb-24 space-y-4"></main>
-
     <!-- 하단 고정 6개 탭 내비게이션 -->
-    <nav class="fixed md:sticky bottom-0 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 w-full max-w-[480px] z-30 bg-white border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+    <nav id="bottom-nav" class="fixed md:sticky bottom-0 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 w-full max-w-[480px] z-30 bg-white border-t border-slate-200 px-1 py-1.5 grid grid-cols-4 gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
       <button type="button" onclick="switchTab('today')" data-tab="today"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -116,7 +112,6 @@
         </svg>
         <span class="text-[10px] font-bold">말씀</span>
       </button>
-
       <button type="button" onclick="switchTab('prayer')" data-tab="prayer"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <span id="dot-prayer" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
@@ -125,7 +120,6 @@
         </svg>
         <span class="text-[10px] font-bold">기도</span>
       </button>
-
      <button type="button" onclick="switchTab('news')" data-tab="news"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <span id="dot-news" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
@@ -134,7 +128,6 @@
         </svg>
         <span class="text-[10px] font-bold">주보</span>
       </button>
-
       <button type="button" onclick="switchTab('mokjang')" data-tab="mokjang"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <span id="dot-mokjang" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
@@ -143,7 +136,6 @@
         </svg>
         <span class="text-[10px] font-bold">목장</span>
       </button>
-
       <button type="button" onclick="switchTab('training')" data-tab="training"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <span id="dot-training" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
@@ -152,7 +144,6 @@
         </svg>
         <span class="text-[10px] font-bold">훈련</span>
       </button>
-
       <button type="button" onclick="switchTab('my')" data-tab="my"
         class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -161,17 +152,13 @@
         <span class="text-[10px] font-bold">내기록</span>
       </button>
     </nav>
-
     <!-- 토스트 알림 -->
     <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[420px] pointer-events-none flex flex-col gap-2 items-center"></div>
-
     <!-- 공통 모달 -->
     <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4">
       <div id="modal-box" class="w-full max-w-[480px] bg-white rounded-t-3xl md:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl animate-slide-up"></div>
     </div>
-
   </div>
-
   <script>
     // =========================================================================
     // 1. 기본 설정 및 마스터 데이터
@@ -179,11 +166,14 @@
     const STORAGE_KEY = 'good_shepherd_pwa_v10_bible55_2027';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
     const ONESIGNAL_APP_ID = '805697bf-8feb-4fe7-8f58-dc29ad5611ad';
-
+    // 기능 표시 설정 기본값 (구글 시트 Settings 탭 값이 없을 때 사용되는 JS fallback)
+    const DEFAULT_FEATURES = {
+      show_mokjang: false,
+      show_training: false
+    };
     function cloneDeep(obj) {
       return JSON.parse(JSON.stringify(obj));
     }
-
     // 선한목자교회 68명 실제 명부 (담임목사 1 / 리더 8 / 가족 59)
     const CHURCH_USERS = [
       { user_id: 'U001', name: '김준봉', phone_last4: '9104', role: 'member', title: '가족' },
@@ -255,7 +245,6 @@
       { user_id: 'U067', name: '정지훈', phone_last4: '7400', role: 'member', title: '가족', child_no_phone: true },
       { user_id: 'U068', name: '최혜랑', phone_last4: '6216', role: 'member', title: '가족', child_no_phone: true }
     ];
-
     // 2026년 12월 묵상(18일) + 2027년 바이블55 성경읽기 스케줄(98일 · 2027-01-04 시작)
     const DEFAULT_PLANS = [
       {
@@ -1547,7 +1536,6 @@
         desc: '말씀과 기도로 서로의 삶을 따뜻하게 돌아보는 정요한목장입니다.'
       }
     ];
-
     // 공동체 신앙훈련 4개 과정 (상/하반기 × 그룹/일대일)
     const TRAINING_COURSES = [
       {
@@ -1587,7 +1575,6 @@
         desc: '삶의 자리에서 주님과 동행하는 영적 습관을 세우는 하반기 일대일 과정입니다.'
       }
     ];
-
     // 초기 샘플 데이터
     const DEFAULT_DATA = {
       gasUrl: DEFAULT_SHEET_URL,
@@ -1601,6 +1588,7 @@
         mokjang: true,
         training: true
       },
+      features: { ...DEFAULT_FEATURES },
       lastSeenCounts: {
         prayer: 4,
         news: 2,
@@ -1678,7 +1666,6 @@
         }
       ]
     };
-
     // UI 상태
     const ui = {
       activeTab: 'today',
@@ -1698,7 +1685,6 @@
       dirSearch: '',
       syncStatus: 'idle'
     };
-
     function loadState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -1708,6 +1694,7 @@
             ...cloneDeep(DEFAULT_DATA),
             ...parsed,
             gasUrl: parsed.gasUrl !== undefined ? parsed.gasUrl : DEFAULT_SHEET_URL,
+            features: { ...DEFAULT_FEATURES, ...(parsed.features || {}) },
             notifications: { ...DEFAULT_DATA.notifications, ...(parsed.notifications || {}) },
             lastSeenCounts: { ...DEFAULT_DATA.lastSeenCounts, ...(parsed.lastSeenCounts || {}) },
             Reactions: {
@@ -1722,9 +1709,7 @@
       }
       return cloneDeep(DEFAULT_DATA);
     }
-
     let state = loadState();
-
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1732,7 +1717,6 @@
         console.error('상태 저장 오류:', e);
       }
     }
-
     // =========================================================================
     // 2. 공통 유틸리티 & 알림(빨간 점 · 캘린더 알람 · OneSignal 태그 연동)
     // =========================================================================
@@ -1784,17 +1768,14 @@
       // Fallback: strip trailing :SS seconds if present
       return s.replace(/(\b\d{1,2}:\d{2}):\d{2}\b/, '$1');
     }
-
     function getReactionActorId() {
       return (state.currentUser && state.currentUser.user_id) ? String(state.currentUser.user_id) : 'GUEST_LOCAL';
     }
-
     function hasReacted(type, targetId) {
       const actorId = getReactionActorId();
       const arr = (state.Reactions && state.Reactions[type]) || [];
       return arr.some(r => String(r.target_id) === String(targetId) && String(r.user_id) === actorId);
     }
-
     function toggleReaction(type, targetId) {
       const actorId = getReactionActorId();
       if (!state.Reactions) state.Reactions = { meditation: [], prayer: [], news: [] };
@@ -1802,13 +1783,11 @@
       const arr = state.Reactions[type];
       const idx = arr.findIndex(r => String(r.target_id) === String(targetId) && String(r.user_id) === actorId);
       const already = idx >= 0;
-
       if (already) {
         arr.splice(idx, 1);
       } else {
         arr.push({ target_id: String(targetId), user_id: actorId });
       }
-
       if (type === 'meditation') {
         const target = state.Meditations.find(m => String(m.qt_id) === String(targetId));
         if (target) {
@@ -1828,11 +1807,9 @@
         }
         showToast(already ? '공감 표시를 취소했습니다.' : '공감했습니다 ♥', already ? 'info' : 'success');
       }
-
       saveState();
       render();
     }
-
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
       return String(str)
@@ -1842,7 +1819,6 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
-
     function showToast(msg, type = 'success') {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -1857,7 +1833,6 @@
         setTimeout(() => el.remove(), 250);
       }, 2600);
     }
-
     function openModal(html, allowBackdropClose = true) {
       const root = document.getElementById('modal-root');
       const box = document.getElementById('modal-box');
@@ -1866,12 +1841,10 @@
       root.classList.remove('hidden');
       root.onclick = allowBackdropClose ? function (e) { if (e.target === root) closeModal(); } : null;
     }
-
     function closeModal() {
       const root = document.getElementById('modal-root');
       if (root) root.classList.add('hidden');
     }
-
     const FONT_SCALES = ['normal', 'large', 'xlarge'];
     function applyFontSize(scale) {
       const htmlEl = document.documentElement;
@@ -1881,7 +1854,6 @@
       state.fontSize = target;
       saveState();
     }
-
     function adjustFontSize(delta) {
       const idx = FONT_SCALES.indexOf(state.fontSize || 'normal');
       const targetIdx = idx + delta;
@@ -1898,25 +1870,59 @@
       showToast(`글씨크기 : ${labels[FONT_SCALES[targetIdx]]}`, 'info');
       if (ui.activeTab === 'my') render();
     }
-
+    // 기능 플래그 파싱 및 확인 (Settings 시트 연동 + JS fallback)
+    function parseBoolFlag(val, fallback = false) {
+      if (val === undefined || val === null || val === '') return fallback;
+      if (typeof val === 'boolean') return val;
+      const s = String(val).trim().toLowerCase();
+      if (['true', '1', 'yes', 'y', 'on'].includes(s)) return true;
+      if (['false', '0', 'no', 'n', 'off'].includes(s)) return false;
+      return fallback;
+    }
+    function isFeatureEnabled(key) {
+      return parseBoolFlag(state.features?.[key], DEFAULT_FEATURES[key] ?? false);
+    }
+    function applyFeatureFlagsToNav() {
+      const nav = document.getElementById('bottom-nav');
+      const showMokjang = isFeatureEnabled('show_mokjang');
+      const showTraining = isFeatureEnabled('show_training');
+      const mkBtn = document.querySelector('.nav-btn[data-tab="mokjang"]');
+      const trBtn = document.querySelector('.nav-btn[data-tab="training"]');
+      if (mkBtn) mkBtn.classList.toggle('hidden', !showMokjang);
+      if (trBtn) trBtn.classList.toggle('hidden', !showTraining);
+      const visibleCount = 4 + (showMokjang ? 1 : 0) + (showTraining ? 1 : 0);
+      if (nav) {
+        nav.classList.remove('grid-cols-4', 'grid-cols-5', 'grid-cols-6');
+        nav.classList.add(`grid-cols-${visibleCount}`);
+      }
+      if ((ui.activeTab === 'mokjang' && !showMokjang) || (ui.activeTab === 'training' && !showTraining)) {
+        ui.activeTab = 'today';
+      }
+    }
+    // 관리자 권한 검사 (role: pastor 또는 admin)
+    function isAdmin() {
+      const role = String(state.currentUser?.role || '').trim().toLowerCase();
+      return role === 'pastor' || role === 'admin';
+    }
+    function isAuthor(authorId) {
+      return !!(state.currentUser && String(state.currentUser.user_id) === String(authorId));
+    }
+    function canManagePost(authorId) {
+      return isAuthor(authorId) || isAdmin();
+    }
     // 공개 범위 열람 권한 검사 (전 가족에게 / 그룹 리더에게 / 목회자에게 / 나만보기)
     function canViewVisibility(visibility, authorId) {
       const user = state.currentUser;
       if (!visibility || visibility === '전 가족에게' || visibility === '전체' || visibility === 'all') return true;
       if (!user) return false;
+      if (isAdmin()) return true;
       if (visibility === '나만보기' || visibility === 'private') {
         return user.user_id === authorId;
       }
       if (user.user_id === authorId) return true;
-      if (user.role === 'pastor') return true;
       if ((visibility === '그룹 리더에게' || visibility === 'leader') && user.role === 'leader') return true;
       return false;
     }
-
-    function isAuthor(authorId) {
-      return !!(state.currentUser && String(state.currentUser.user_id) === String(authorId));
-    }
-
     function visibilityBadge(vis) {
       if (vis === '나만보기' || vis === 'private') {
         return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">👤 나만보기</span>';
@@ -1929,7 +1935,6 @@
       }
       return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#3B4D7A] border border-blue-200">🌍 전 가족에게</span>';
     }
-
     function getVisibleCount(tab) {
       const user = state.currentUser;
       if (tab === 'prayer') return state.Prayers.filter(p => canViewVisibility(p.visibility, p.user_id)).length;
@@ -1946,11 +1951,12 @@
       }
       return 0;
     }
-
     function updateNavDots() {
       ['prayer', 'news', 'mokjang', 'training'].forEach(tab => {
         const dot = document.getElementById('dot-' + tab);
         if (!dot) return;
+        if (tab === 'mokjang' && !isFeatureEnabled('show_mokjang')) { dot.classList.add('hidden'); return; }
+        if (tab === 'training' && !isFeatureEnabled('show_training')) { dot.classList.add('hidden'); return; }
         const enabled = state.notifications && state.notifications[tab];
         const currentCount = getVisibleCount(tab);
         const seenCount = (state.lastSeenCounts && state.lastSeenCounts[tab]) || 0;
@@ -1961,7 +1967,6 @@
         }
       });
     }
-
     function toggleNotification(key) {
       state.notifications[key] = !state.notifications[key];
       saveState();
@@ -1976,7 +1981,6 @@
       showToast(`${labels[key]}: ${state.notifications[key] ? '켜짐 🔔' : '꺼짐 🔕'}`, 'info');
       render();
     }
-
 function changeNotifyTime(val) {
   state.notifications.dailyTime = val;
   saveState();
@@ -1986,7 +1990,6 @@ function changeNotifyTime(val) {
     requestAndTestNotification('선한목자교회 말씀·묵상', `매일 ${val} 알림이 설정되었습니다.`);
   }
 }
-
     function downloadDailyBibleAlarm() {
       const timeStr = (state.notifications && state.notifications.dailyTime) || '07:00';
       const [hh, mm] = timeStr.split(':');
@@ -1998,7 +2001,6 @@ function changeNotifyTime(val) {
       const endH = String(Number(hh)).padStart(2, '0');
       const endM = String(Math.min(59, Number(mm) + 15)).padStart(2, '0');
       const dtEnd = `${y}${m}${d}T${endH}${endM}00`;
-
       const ics = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -2019,7 +2021,6 @@ function changeNotifyTime(val) {
         'END:VEVENT',
         'END:VCALENDAR'
       ].join('\r\n');
-
       const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2031,27 +2032,41 @@ function changeNotifyTime(val) {
       URL.revokeObjectURL(url);
       showToast(`매일 ${timeStr} 캘린더 알람 파일이 저장되었습니다. 열어서 '추가'를 눌러주세요!`);
     }
-
     function syncOneSignalTags() {
       if (!ONESIGNAL_APP_ID || typeof window.OneSignalDeferred === 'undefined') return;
       window.OneSignalDeferred.push(async function(OneSignal) {
-        const n = state.notifications || {};
-        const u = state.currentUser || {};
-        await OneSignal.User.addTags({
-          notify_word: n.dailyWord ? '1' : '0',
-          notify_time: n.dailyTime || '07:00',
-          notify_prayer: n.prayer ? '1' : '0',
-          notify_news: n.news ? '1' : '0',
-          notify_mokjang: n.mokjang ? '1' : '0',
-          notify_training: n.training ? '1' : '0',
-          user_role: u.role || 'member',
-          user_id: u.user_id || ''
-        });
+        try {
+          if (!OneSignal || !OneSignal.User) return;
+          const n = state.notifications || {};
+          const u = state.currentUser || {};
+          await OneSignal.User.addTags({
+            notify_word: n.dailyWord ? '1' : '0',
+            notify_time: n.dailyTime || '07:00',
+            notify_prayer: n.prayer ? '1' : '0',
+            notify_news: n.news ? '1' : '0',
+            notify_mokjang: n.mokjang ? '1' : '0',
+            notify_training: n.training ? '1' : '0',
+            user_role: u.role || 'member',
+            user_id: u.user_id || ''
+          });
+        } catch (err) {
+          console.warn('OneSignal 태그 동기화 경고:', err);
+        }
       });
     }
-
+    function isIosBrowserNotStandalone() {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      return isIOS && !isStandalone;
+    }
     async function requestPushPermission() {
-      if (!('Notification' in window)) {
+      // iOS는 반드시 홈 화면에 추가한 PWA(standalone)로 실행해야 웹 푸시가 동작합니다.
+      if (isIosBrowserNotStandalone()) {
+        showToast('아이폰은 Safari [공유 → 홈 화면에 추가] 후 앱으로 열어 알림을 허용해 주세요.', 'info');
+        return;
+      }
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
         showToast('이 브라우저는 웹 푸시 알림을 지원하지 않습니다.', 'info');
         return;
       }
@@ -2059,33 +2074,64 @@ function changeNotifyTime(val) {
         showToast('기기 설정에서 알림이 차단되어 있습니다. 허용으로 바꿔주세요.', 'error');
         return;
       }
-
+      if (ONESIGNAL_APP_ID && typeof window.OneSignalDeferred !== 'undefined') {
+        try {
+          const result = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('OneSignal SDK 응답 시간 초과')), 10000);
+            window.OneSignalDeferred.push(async function(OneSignal) {
+              try {
+                if (OneSignal.Notifications && typeof OneSignal.Notifications.requestPermission === 'function') {
+                  await OneSignal.Notifications.requestPermission();
+                }
+                const granted = OneSignal.Notifications?.permission === true || Notification.permission === 'granted';
+                if (!granted) {
+                  clearTimeout(timer);
+                  resolve({ granted: false, optedIn: false });
+                  return;
+                }
+                if (OneSignal.User && OneSignal.User.PushSubscription) {
+                  await OneSignal.User.PushSubscription.optIn();
+                }
+                syncOneSignalTags();
+                clearTimeout(timer);
+                resolve({
+                  granted: true,
+                  optedIn: Boolean(OneSignal.User?.PushSubscription?.optedIn),
+                  subId: OneSignal.User?.PushSubscription?.id || ''
+                });
+              } catch (e) {
+                clearTimeout(timer);
+                reject(e);
+              }
+            });
+          });
+          if (!result.granted) {
+            showToast('알림 권한이 허용되지 않았습니다.', 'info');
+            return;
+          }
+          if (result.optedIn) {
+            showToast('스마트폰 푸시 알림이 정상 연결되었습니다! 🔔');
+          } else {
+            showToast('권한은 허용되었으나 푸시 구독이 완료되지 않았습니다. 앱을 다시 열어 시도해 주세요.', 'info');
+          }
+        } catch (err) {
+          console.error('OneSignal 푸시 권한 오류:', err);
+          showToast('푸시 구독 중 오류가 발생했습니다: ' + (err.message || err), 'error');
+        }
+        return;
+      }
       try {
         const perm = await Notification.requestPermission();
-        if (perm !== 'granted') {
+        if (perm === 'granted') {
+          showToast('브라우저 알림이 허용되었습니다! 🔔');
+        } else {
           showToast('알림 권한이 허용되지 않았습니다.', 'info');
-          return;
         }
-
-        if (ONESIGNAL_APP_ID && typeof window.OneSignalDeferred !== 'undefined') {
-          window.OneSignalDeferred.push(async function(OneSignal) {
-            try {
-              if (OneSignal.User && OneSignal.User.PushSubscription) {
-                await OneSignal.User.PushSubscription.optIn();
-              }
-              await syncOneSignalTags();
-            } catch (e) {
-              console.warn('OneSignal optIn 경고:', e);
-            }
-          });
-        }
-        showToast('스마트폰 푸시 알림이 허용되었습니다! 🔔');
       } catch (err) {
         console.error('푸시 권한 오류:', err);
         showToast('알림 설정 중 오류가 발생했습니다: ' + (err.message || err), 'error');
       }
     }
-
     function updateHeaderBadges() {
       const userEl = document.getElementById('header-user-badge');
       const syncEl = document.getElementById('sync-badge');
@@ -2106,7 +2152,6 @@ function changeNotifyTime(val) {
         }
       }
     }
-
     // =========================================================================
     // 3. 구글 시트 실시간 동기화 (GET / POST)
     // =========================================================================
@@ -2115,30 +2160,46 @@ function changeNotifyTime(val) {
       if (found) return { name: found.name, title: found.title };
       return { name: fallbackName || '성도', title: '가족' };
     }
-
     function mergeById(localArr, remoteArr, idKey) {
       const map = new Map();
       localArr.forEach(item => map.set(String(item[idKey]), item));
       remoteArr.forEach(item => map.set(String(item[idKey]), item));
       return Array.from(map.values());
     }
-
     async function syncFromSheet(showNotice = false) {
       if (!state.gasUrl) {
         ui.syncStatus = 'idle';
         updateHeaderBadges();
         return;
       }
-
       ui.syncStatus = 'syncing';
       const prevReadingLogsSnapshot = Array.isArray(state.Reading_Logs) ? [...state.Reading_Logs] : [];
       updateHeaderBadges();
-
       try {
         const res = await fetch(state.gasUrl, { method: 'GET', redirect: 'follow' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data.status !== 'ok') throw new Error(data.message || '시트 응답 오류');
+        // Settings 시트 기능 플래그 동기화 (show_mokjang, show_training)
+        if (data.settings) {
+          const nextFeatures = { ...DEFAULT_FEATURES };
+          if (Array.isArray(data.settings)) {
+            data.settings.forEach(row => {
+              const k = String(row.key ?? row.setting_key ?? row.name ?? '').trim();
+              const v = row.value ?? row.setting_value ?? row.enabled;
+              if (k && Object.prototype.hasOwnProperty.call(nextFeatures, k)) {
+                nextFeatures[k] = parseBoolFlag(v, nextFeatures[k]);
+              }
+            });
+          } else if (typeof data.settings === 'object') {
+            Object.keys(nextFeatures).forEach(k => {
+              if (Object.prototype.hasOwnProperty.call(data.settings, k)) {
+                nextFeatures[k] = parseBoolFlag(data.settings[k], nextFeatures[k]);
+              }
+            });
+          }
+          state.features = nextFeatures;
+        }
         if (Array.isArray(data.users) && data.users.length > 0) {
           const prevById = new Map(CHURCH_USERS.map(u => [String(u.user_id).trim(), u]));
           const sheetUsers = data.users
@@ -2164,7 +2225,6 @@ function changeNotifyTime(val) {
                 )
               };
             });
-
           if (sheetUsers.length > 0) {
             CHURCH_USERS.splice(0, CHURCH_USERS.length, ...sheetUsers);
             if (state.currentUser) {
@@ -2186,11 +2246,9 @@ function changeNotifyTime(val) {
          const normD = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
 const isTrueLog = (l) =>
   l && (l.is_completed === true || String(l.is_completed).trim().toUpperCase() === 'TRUE');
-
 const prevLogs = Array.isArray(state.Reading_Logs) ? state.Reading_Logs : [];
 const mergedLogs = mergeById(prevLogs, mappedLogs, 'log_id');
 const dedupMap = new Map();
-
 const putLog = (l) => {
   if (!l) return;
   const uid = String(l.user_id || '').trim();
@@ -2209,15 +2267,12 @@ const putLog = (l) => {
     dedupMap.set(k, l);
   }
 };
-
 mergedLogs.forEach(putLog);
 prevLogs.forEach((l) => {
   if (isTrueLog(l)) putLog(l);
 });
-
 state.Reading_Logs = Array.from(dedupMap.values());
         }
-
         if (Array.isArray(data.meditations) && data.meditations.length > 0) {
           const mappedQt = data.meditations.map(m => {
             const meta = findUserMeta(m.user_id);
@@ -2237,7 +2292,6 @@ state.Reading_Logs = Array.from(dedupMap.values());
           }).reverse();
           state.Meditations = mergeById(mappedQt, state.Meditations, 'qt_id');
         }
-
         if (Array.isArray(data.prayers) && data.prayers.length > 0) {
           const mappedPrayers = data.prayers.map(p => {
             const meta = findUserMeta(p.user_id);
@@ -2256,7 +2310,6 @@ state.Reading_Logs = Array.from(dedupMap.values());
           }).reverse();
           state.Prayers = mergeById(mappedPrayers, state.Prayers, 'prayer_id');
         }
-
         if (Array.isArray(data.familyNews) && data.familyNews.length > 0) {
           const mappedNews = data.familyNews.map(n => {
             const meta = findUserMeta(n.user_id, n.author_name);
@@ -2275,7 +2328,6 @@ state.Reading_Logs = Array.from(dedupMap.values());
           }).reverse();
           state.Family_News = mergeById(mappedNews, state.Family_News, 'news_id');
         }
-
         if (Array.isArray(data.newsComments)) {
           const mappedComments = data.newsComments.map(c => {
             const meta = findUserMeta(c.user_id, c.author_name);
@@ -2291,7 +2343,6 @@ state.Reading_Logs = Array.from(dedupMap.values());
           });
           state.News_Comments = mergeById(mappedComments, state.News_Comments || [], 'comment_id');
         }
-
         if (Array.isArray(data.mokjangPosts) && data.mokjangPosts.length > 0) {
           const mappedMk = data.mokjangPosts.map(mp => {
             const meta = findUserMeta(mp.user_id, mp.author_name);
@@ -2310,7 +2361,6 @@ state.Reading_Logs = Array.from(dedupMap.values());
           }).reverse();
           state.Mokjang_Posts = mergeById(mappedMk, state.Mokjang_Posts, 'post_id');
         }
-
         if (Array.isArray(data.trainingPosts) && data.trainingPosts.length > 0) {
           const mappedTr = data.trainingPosts.map(tp => {
             const meta = findUserMeta(tp.user_id);
@@ -2333,14 +2383,12 @@ state.Reading_Logs = Array.from(dedupMap.values());
           }).reverse();
           state.Training_Posts = mergeById(mappedTr, state.Training_Posts, 'post_id');
         }
-
         ui.syncStatus = 'synced';
         saveState();
        const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
   ? state.Daily_Plans
   : DEFAULT_PLANS;
-
 let targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
 if (targetIdx < 0) {
   for (let i = planList.length - 1; i >= 0; i--) {
@@ -2365,7 +2413,6 @@ if (targetIdx >= 0) {
         if (showNotice) showToast('시트 연결에 실패하여 로컬 데이터를 표시합니다.', 'error');
       }
     }
-
     async function postToSheet(action, data) {
       if (!state.gasUrl) return;
       try {
@@ -2382,12 +2429,10 @@ if (targetIdx >= 0) {
         updateHeaderBadges();
       }
     }
-
     // =========================================================================
     // 4. 간편 로그인 (68명 명부 매칭 + 내 정보 저장 및 바로입장)
     // =========================================================================
     const SAVED_LOGIN_KEY = 'good_shepherd_saved_login_v1';
-
     function getSavedLogin() {
       try {
         const raw = localStorage.getItem(SAVED_LOGIN_KEY);
@@ -2405,7 +2450,6 @@ if (targetIdx >= 0) {
       }
       return null;
     }
-
     function saveLoginProfile(user) {
       if (!user || !user.name) return;
       try {
@@ -2417,7 +2461,6 @@ if (targetIdx >= 0) {
         }));
       } catch (e) {}
     }
-
     function clearSavedLogin() {
       try {
         localStorage.removeItem(SAVED_LOGIN_KEY);
@@ -2425,7 +2468,6 @@ if (targetIdx >= 0) {
       showToast('저장된 로그인 정보가 삭제되었습니다.', 'info');
       openLoginModal(Boolean(state.currentUser));
     }
-
     function instantLogin() {
       const saved = getSavedLogin();
       if (!saved) {
@@ -2456,13 +2498,11 @@ if (targetIdx >= 0) {
       showToast(`${found.name} (${found.title})님, 바로 입장했습니다! 👋`);
       render();
     }
-
     function openLoginModal(allowClose = true) {
       const saved = getSavedLogin();
       const prefillName = saved ? escapeHtml(saved.name) : '';
       const prefillPhone = saved ? escapeHtml(saved.phone_last4 || '') : '';
       const maskedPhone = saved && saved.phone_last4 ? `••••${escapeHtml(saved.phone_last4)}` : '어린이(번호 생략)';
-
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -2472,7 +2512,6 @@ if (targetIdx >= 0) {
             </div>
             ${allowClose ? '<button type="button" onclick="closeModal()" class="p-2 text-slate-400 hover:text-slate-600 text-lg">✕</button>' : ''}
           </div>
-
           ${saved ? `
             <div class="p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
@@ -2493,12 +2532,10 @@ if (targetIdx >= 0) {
               </button>
             </div>
           ` : ''}
-
           <p class="text-xs text-slate-500 leading-relaxed">
             명부에 등록된 <strong>성함</strong>과 <strong>휴대폰 뒷자리 4자리</strong>를 입력하면 이 기기에 자동 저장되어 다음부터 <strong>바로입장</strong>할 수 있습니다.
             (휴대폰이 없는 어린이는 이름만 입력해도 됩니다.)
           </p>
-
           <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">성함</label>
@@ -2518,7 +2555,6 @@ if (targetIdx >= 0) {
               저장하고 입장하기
             </button>
           </form>
-
           <div class="pt-3 border-t border-slate-100 bg-blue-50/70 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
             <p class="font-bold text-[#3B4D7A]">🌿 선한목자교회 공동체 앱 안내</p>
             <p>말씀 묵상, 기도제목, 가족 소식, 정요한목장, 신앙훈련을 한곳에서 함께 나눕니다. 명부 등록이 필요하시면 교역자실에 말씀해 주세요.</p>
@@ -2526,7 +2562,6 @@ if (targetIdx >= 0) {
         </div>
       `, allowClose);
     }
-
     function handleLoginSubmit(e) {
       e.preventDefault();
       const rawName = (document.getElementById('login-name')?.value || '').replace(/\s+/g, '');
@@ -2560,7 +2595,6 @@ if (targetIdx >= 0) {
       showToast(`${found.name} (${found.title})님, 환영합니다!`);
       render();
     }
-
     function quickLogin(userId) {
       const found = CHURCH_USERS.find(u => u.user_id === userId);
       if (!found) return;
@@ -2571,11 +2605,15 @@ if (targetIdx >= 0) {
       showToast(`${found.name} (${found.title}) 계정으로 입장했습니다.`);
       render();
     }
-
     // =========================================================================
     // 5. 탭 전환 및 메인 렌더러
     // =========================================================================
     function switchTab(tab) {
+      if ((tab === 'mokjang' && !isFeatureEnabled('show_mokjang')) ||
+          (tab === 'training' && !isFeatureEnabled('show_training'))) {
+        showToast('현재 비활성화된 메뉴입니다.', 'info');
+        tab = 'today';
+      }
       ui.activeTab = tab;
       if (['prayer', 'news', 'mokjang', 'training'].includes(tab)) {
         state.lastSeenCounts[tab] = getVisibleCount(tab);
@@ -2584,8 +2622,8 @@ if (targetIdx >= 0) {
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-
     function render() {
+      applyFeatureFlagsToNav();
       updateHeaderBadges();
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.tab === ui.activeTab;
@@ -2594,10 +2632,8 @@ if (targetIdx >= 0) {
         }`;
       });
       updateNavDots();
-
       const main = document.getElementById('main-content');
       if (!main) return;
-
       if (ui.activeTab === 'today') main.innerHTML = renderTodayTab();
       else if (ui.activeTab === 'prayer') { main.innerHTML = renderPrayerTab(); renderPrayerList(); }
       else if (ui.activeTab === 'news') main.innerHTML = renderNewsTab();
@@ -2605,7 +2641,6 @@ if (targetIdx >= 0) {
       else if (ui.activeTab === 'training') main.innerHTML = renderTrainingTab();
       else if (ui.activeTab === 'my') main.innerHTML = renderMyTab();
     }
-
     // =========================================================================
     // 6. 탭 1: 말씀 (매일 말씀읽기 & 묵상 나눔)
     // =========================================================================
@@ -2617,12 +2652,10 @@ if (targetIdx >= 0) {
         render();
       }
     }
-
     function toggleBibleText() {
       ui.bibleExpanded = !ui.bibleExpanded;
       render();
     }
-
     function toggleReadingComplete(planId, dateStr) {
       const user = state.currentUser || CHURCH_USERS[2];
       const normD = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
@@ -2646,7 +2679,6 @@ const existing = state.Reading_Logs.find(
       showToast(done ? '오늘 말씀 읽기를 완료했습니다! 👏' : '완료 표시를 취소했습니다.', done ? 'success' : 'info');
       render();
     }
-
     function openAddMeditationModal() {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
@@ -2682,7 +2714,6 @@ const existing = state.Reading_Logs.find(
         </div>
       `);
     }
-
     function handleAddMeditation(e) {
       e.preventDefault();
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
@@ -2713,7 +2744,7 @@ const existing = state.Reading_Logs.find(
     }
 function openEditMeditationModal(qtId) {
       const m = state.Meditations.find(x => x.qt_id === qtId);
-      if (!m || !isAuthor(m.user_id)) return;
+      if (!m || !canManagePost(m.user_id)) return;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -2742,11 +2773,10 @@ function openEditMeditationModal(qtId) {
         </div>
       `);
     }
-
     function handleEditMeditation(e, qtId) {
       e.preventDefault();
       const m = state.Meditations.find(x => x.qt_id === qtId);
-      if (!m || !isAuthor(m.user_id)) return;
+      if (!m || !canManagePost(m.user_id)) return;
       m.verse_pick = document.getElementById('edit-qt-verse').value.trim();
       m.reflection = document.getElementById('edit-qt-reflection').value.trim();
       m.application = (document.getElementById('edit-qt-application')?.value || m.application || '').trim();
@@ -2760,11 +2790,13 @@ function openEditMeditationModal(qtId) {
       showToast('묵상이 수정되었습니다.');
       render();
     }
-
     function deleteMeditation(qtId) {
       const m = state.Meditations.find(x => x.qt_id === qtId);
-      if (!m || !isAuthor(m.user_id)) return;
-      if (!confirm('이 묵상 글을 삭제하시겠습니까?')) return;
+      if (!m || !canManagePost(m.user_id)) return;
+      const msg = isAuthor(m.user_id)
+        ? '이 묵상 글을 삭제하시겠습니까?'
+        : `[관리자 권한] ${m.user_name}님의 묵상 글을 삭제하시겠습니까?`;
+      if (!confirm(msg)) return;
       state.Meditations = state.Meditations.filter(x => x.qt_id !== qtId);
       saveState();
       postToSheet('delete_meditation', { qt_id: qtId, user_id: state.currentUser.user_id });
@@ -2774,13 +2806,11 @@ function openEditMeditationModal(qtId) {
     function likeMeditation(qtId) {
       toggleReaction('meditation', qtId);
     }
-
     function getPlanCompletedReaders(plan) {
       if (!plan) return [];
       const normDate = (d) => String(d || '').trim().slice(0, 10).replace(/[^0-9]/g, '');
       const targetPlanId = String(plan.plan_id || '').trim();
       const targetDigits = normDate(plan.date);
-
       // Keep latest log per user_id for this plan
       const latestByUser = new Map();
       (state.Reading_Logs || []).forEach((l) => {
@@ -2794,13 +2824,11 @@ function openEditMeditationModal(qtId) {
           (targetDigits && lDigits === targetDigits) ||
           (targetDigits && lPlan.endsWith(targetDigits));
         if (!matches) return;
-
         const prev = latestByUser.get(uid);
         if (!prev || String(l.log_id || '') >= String(prev.log_id || '')) {
           latestByUser.set(uid, l);
         }
       });
-
       const readers = [];
       latestByUser.forEach((log, uid) => {
         const done =
@@ -2815,7 +2843,6 @@ function openEditMeditationModal(qtId) {
           title: meta.title
         });
       });
-
       // Sort: current user first, then Korean alphabetical
       const curUid = state.currentUser ? String(state.currentUser.user_id) : '';
       readers.sort((a, b) => {
@@ -2825,7 +2852,6 @@ function openEditMeditationModal(qtId) {
       });
       return readers;
     }
-
     function openReadersModal() {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
@@ -2833,7 +2859,6 @@ function openEditMeditationModal(qtId) {
       const totalMembers = CHURCH_USERS.length;
       const readerIdSet = new Set(readers.map(r => r.user_id));
       const unreadMembers = CHURCH_USERS.filter(u => !readerIdSet.has(String(u.user_id)));
-
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -2843,12 +2868,10 @@ function openEditMeditationModal(qtId) {
             </div>
             <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
           </div>
-
           <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 flex items-center justify-between text-xs">
             <span class="font-bold text-emerald-800">완료한 가족</span>
             <span class="font-bold text-emerald-700">${readers.length}명 / 전체 ${totalMembers}명 (${Math.round((readers.length / Math.max(1, totalMembers)) * 100)}%)</span>
           </div>
-
           ${readers.length === 0 ? `
             <div class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">
               아직 오늘 말씀 읽기를 완료한 가족이 없습니다.<br/>첫 번째로 완료 버튼을 눌러보세요!
@@ -2871,7 +2894,6 @@ function openEditMeditationModal(qtId) {
               </div>
             </div>
           `}
-
           <details class="pt-2 border-t border-slate-100">
             <summary class="text-[11px] font-bold text-slate-500 cursor-pointer select-none py-1">
               아직 읽지 않은 가족 보기 (${unreadMembers.length}명)
@@ -2885,14 +2907,12 @@ function openEditMeditationModal(qtId) {
         </div>
       `);
     }
-
     function isBible55Plan(plan) {
       if (!plan) return false;
       const pid = String(plan.plan_id || '');
       const dt = String(plan.date || '');
       return pid.startsWith('B55_2027_') || dt >= '2027-01-04';
     }
-
     function renderTodayTab() {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
@@ -2912,14 +2932,12 @@ const isDone = Boolean(
     (latestLog.is_completed === true ||
       String(latestLog.is_completed).trim().toUpperCase() === 'TRUE')
 );
-
       const visibleQts = state.Meditations.filter(m => {
         if (m.plan_id !== plan.plan_id) return false;
         if (!canViewVisibility(m.visibility, m.user_id)) return false;
         if (ui.qtFilter === 'mine' && (!user || m.user_id !== user.user_id)) return false;
         return true;
       });
-
       return `
         <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between">
           <button type="button" onclick="changePlanDay(-1)" ${ui.selectedPlanIdx === 0 ? 'disabled' : ''}
@@ -2934,7 +2952,6 @@ const isDone = Boolean(
           <button type="button" onclick="changePlanDay(1)" ${ui.selectedPlanIdx === plans.length - 1 ? 'disabled' : ''}
             class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold disabled:opacity-30 hover:bg-slate-200 transition">&gt;</button>
         </section>
-
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -2945,13 +2962,11 @@ const isDone = Boolean(
               ${ui.bibleExpanded ? '본문 접기' : '본문 펼치기'}
             </button>
           </div>
-
           ${ui.bibleExpanded ? `
             <div class="bg-[#F8FAFC] rounded-xl p-3.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line border border-slate-100">
               ${escapeHtml(plan.bible_text)}
             </div>
           ` : ''}
-
           ${isBible55Plan(plan) ? `
             <div class="bg-blue-50/80 border border-blue-200/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
               <div class="min-w-0">
@@ -2961,7 +2976,6 @@ const isDone = Boolean(
               <span class="text-[10px] font-bold text-[#3B4D7A] bg-white px-2.5 py-1 rounded-lg border border-blue-200 shrink-0">${escapeHtml(plan.book_page || '바이블55')}</span>
             </div>
           ` : ''}
-
           <button type="button" onclick="toggleReadingComplete('${plan.plan_id}', '${plan.date}')"
             class="w-full py-3.5 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 ${
               isDone
@@ -2970,7 +2984,6 @@ const isDone = Boolean(
             }">
             <span>${isDone ? '✓ 오늘 말씀 읽기 완료!' : '오늘 말씀 읽기 완료하기'}</span>
           </button>
-
           ${(() => {
             const readers = getPlanCompletedReaders(plan);
             const previewNames = readers.slice(0, 4).map(r => escapeHtml(r.name)).join(', ');
@@ -3003,7 +3016,6 @@ const isDone = Boolean(
             `;
           })()}
         </section>
-
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
           <div>
             <h3 class="text-sm font-bold text-slate-900">✍️ 오늘의 묵상 나누기</h3>
@@ -3014,7 +3026,6 @@ const isDone = Boolean(
             + 와닿은 말씀 구절 · 묵상 나누기
           </button>
         </section>
-
         <section class="space-y-2.5">
           <div class="flex items-center justify-between px-1">
             <h3 class="text-sm font-bold text-slate-800">함께 나누는 묵상 (${visibleQts.length})</h3>
@@ -3025,7 +3036,6 @@ const isDone = Boolean(
                 class="text-xs px-2.5 py-1 rounded-lg font-bold ${ui.qtFilter === 'mine' ? 'bg-[#3B4D7A] text-white' : 'bg-white text-slate-500 border border-slate-200'}">내 묵상</button>
             </div>
           </div>
-
           ${visibleQts.length === 0 ? `
             <div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">
               아직 등록된 묵상이 없습니다. 첫 번째 은혜를 나눠보세요!
@@ -3044,7 +3054,7 @@ const isDone = Boolean(
               ${m.application ? `<p class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg">✅ 적용: ${escapeHtml(m.application)}</p>` : ''}
              <div class="pt-1 flex items-center justify-between">
                 <div class="flex items-center gap-1.5">
-                  ${isAuthor(m.user_id) ? `
+                  ${canManagePost(m.user_id) ? `
                     <button type="button" onclick="openEditMeditationModal('${m.qt_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
                     <button type="button" onclick="deleteMeditation('${m.qt_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
                   ` : ''}
@@ -3059,7 +3069,6 @@ const isDone = Boolean(
         </section>
       `;
     }
-
     // =========================================================================
     // 7. 탭 2: 기도 (4단계 공개 범위 권한 제어 + 응답 간증)
     // =========================================================================
@@ -3090,7 +3099,6 @@ const isDone = Boolean(
         </div>
       `);
     }
-
     function handleAddPrayer(e) {
       e.preventDefault();
       const user = state.currentUser || CHURCH_USERS[2];
@@ -3119,7 +3127,7 @@ const isDone = Boolean(
     }
 function openEditPrayerModal(prayerId) {
       const p = state.Prayers.find(x => x.prayer_id === prayerId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -3143,11 +3151,10 @@ function openEditPrayerModal(prayerId) {
         </div>
       `);
     }
-
     function handleEditPrayer(e, prayerId) {
       e.preventDefault();
       const p = state.Prayers.find(x => x.prayer_id === prayerId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       p.visibility = document.getElementById('edit-prayer-vis').value;
       p.content = document.getElementById('edit-prayer-content').value.trim();
       saveState();
@@ -3159,11 +3166,13 @@ function openEditPrayerModal(prayerId) {
       showToast('기도제목이 수정되었습니다.');
       render();
     }
-
     function deletePrayer(prayerId) {
       const p = state.Prayers.find(x => x.prayer_id === prayerId);
-      if (!p || !isAuthor(p.user_id)) return;
-      if (!confirm('이 기도제목을 삭제하시겠습니까?')) return;
+      if (!p || !canManagePost(p.user_id)) return;
+      const msg = isAuthor(p.user_id)
+        ? '이 기도제목을 삭제하시겠습니까?'
+        : `[관리자 권한] ${p.user_name}님의 기도제목을 삭제하시겠습니까?`;
+      if (!confirm(msg)) return;
       state.Prayers = state.Prayers.filter(x => x.prayer_id !== prayerId);
       state.lastSeenCounts.prayer = getVisibleCount('prayer');
       saveState();
@@ -3174,7 +3183,6 @@ function openEditPrayerModal(prayerId) {
     function prayTogether(prayerId) {
       toggleReaction('prayer', prayerId);
     }
-
     function openAnswerPrayerModal(prayerId) {
       openModal(`
         <div class="space-y-4">
@@ -3190,7 +3198,6 @@ function openEditPrayerModal(prayerId) {
         </div>
       `);
     }
-
     function handleAnswerPrayer(e, prayerId) {
       e.preventDefault();
       const p = state.Prayers.find(x => x.prayer_id === prayerId);
@@ -3203,7 +3210,6 @@ function openEditPrayerModal(prayerId) {
         render();
       }
     }
-
     function renderPrayerList() {
       const container = document.getElementById('prayer-list-body');
       if (!container) return;
@@ -3218,7 +3224,6 @@ function openEditPrayerModal(prayerId) {
         }
         return true;
       });
-
       if (list.length === 0) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">
@@ -3227,7 +3232,6 @@ function openEditPrayerModal(prayerId) {
         `;
         return;
       }
-
       container.innerHTML = list.map(p => `
         <article class="bg-white rounded-2xl p-4 shadow-sm border ${p.status === '응답됨' ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-100'} space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -3242,26 +3246,23 @@ function openEditPrayerModal(prayerId) {
               </span>
             </div>
           </div>
-
           <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
-
           ${p.testimony ? `
             <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800">
               <strong>★ 감사 간증:</strong> ${escapeHtml(p.testimony)}
             </div>
           ` : ''}
-
           <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
             <button type="button" onclick="prayTogether('${p.prayer_id}')"
               class="text-xs font-bold px-3.5 py-2 rounded-xl active:scale-95 transition ${hasReacted('prayer', p.prayer_id) ? 'bg-[#3B4D7A] text-white shadow-sm' : 'bg-blue-50 text-[#3B4D7A] hover:bg-blue-100'}">
               🙏 함께 기도했어요 ${p.pray_count || 0}
             </button>
             <div class="flex items-center gap-1.5">
-              ${isAuthor(p.user_id) ? `
+              ${canManagePost(p.user_id) ? `
                 <button type="button" onclick="openEditPrayerModal('${p.prayer_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
                 <button type="button" onclick="deletePrayer('${p.prayer_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
               ` : ''}
-              ${(p.status !== '응답됨' && user && (user.user_id === p.user_id || user.role === 'pastor')) ? `
+              ${(p.status !== '응답됨' && user && canManagePost(p.user_id)) ? `
                 <button type="button" onclick="openAnswerPrayerModal('${p.prayer_id}')"
                   class="text-[11px] font-bold text-emerald-700 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100">응답 기록</button>
               ` : ''}
@@ -3270,7 +3271,6 @@ function openEditPrayerModal(prayerId) {
         </article>
       `).join('');
     }
-
     function renderPrayerTab() {
       const user = state.currentUser;
       const list = state.Prayers.filter(p => {
@@ -3283,7 +3283,6 @@ function openEditPrayerModal(prayerId) {
         }
         return true;
       });
-
       const filters = [
         { id: 'all', label: '전체' },
         { id: '전 가족에게', label: '🌍 전 가족' },
@@ -3292,7 +3291,6 @@ function openEditPrayerModal(prayerId) {
         { id: '나만보기', label: '👤 나만보기' },
         { id: 'answered', label: '★ 응답됨' }
       ];
-
       return `
         <section class="flex items-center justify-between gap-2">
           <div>
@@ -3302,7 +3300,6 @@ function openEditPrayerModal(prayerId) {
           <button type="button" onclick="openAddPrayerModal()"
             class="px-3.5 py-2 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shadow-sm shrink-0">+ 기도 올리기</button>
         </section>
-
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
           ${filters.map(f => `
             <button type="button" onclick="ui.prayerFilter='${f.id}'; render();"
@@ -3311,20 +3308,16 @@ function openEditPrayerModal(prayerId) {
               }">${f.label}</button>
           `).join('')}
         </div>
-
         <input id="prayer-search-input" type="search" value="${escapeHtml(ui.prayerSearch)}" oninput="ui.prayerSearch=this.value; renderPrayerList();"
           placeholder="이름 또는 기도 내용 검색..."
           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#3B4D7A]" />
-
         <section id="prayer-list-body" class="space-y-3"></section>
       `;
     }
-
    // =========================================================================
     // 8. 탭 3: 주보 (모바일 홈페이지 bulletin.html 자동 연동 + 성도 아멘/댓글 나눔)
     // =========================================================================
     const BULLETIN_PAGE_URL = 'https://jyh2512.github.io/bulletin.html';
-
     function getWeeklyBulletinKey() {
       // 매주 주일 날짜(YYYY-MM-DD) 기준으로 주보 확인·댓글 스레드를 자동 생성
       const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
@@ -3333,7 +3326,6 @@ function openEditPrayerModal(prayerId) {
       const sunday = new Date(now.getTime() + diff * 86400000);
       return 'BULLETIN_' + sunday.toISOString().slice(0, 10);
     }
-
     function ensureWeeklyBulletinThread() {
       const weeklyId = getWeeklyBulletinKey();
       let thread = state.Family_News.find(n => String(n.news_id) === weeklyId);
@@ -3356,12 +3348,10 @@ function openEditPrayerModal(prayerId) {
       }
       return thread;
     }
-
     function likeNews(newsId) {
       ensureWeeklyBulletinThread();
       toggleReaction('news', newsId);
     }
-
     function addNewsComment(e, newsId) {
       e.preventDefault();
       if (!state.currentUser) {
@@ -3372,7 +3362,6 @@ function openEditPrayerModal(prayerId) {
       const input = document.getElementById('news-comment-input-' + newsId);
       const text = input ? input.value.trim() : '';
       if (!text) return;
-
       const user = state.currentUser;
       const newComment = {
         comment_id: 'NC' + Date.now(),
@@ -3396,11 +3385,13 @@ function openEditPrayerModal(prayerId) {
       showToast('주보 나눔 댓글이 등록되었습니다 💬');
       render();
     }
-
     function deleteNewsComment(commentId) {
       const c = (state.News_Comments || []).find(x => x.comment_id === commentId);
-      if (!c || !isAuthor(c.user_id)) return;
-      if (!confirm('이 댓글을 삭제하시겠습니까?')) return;
+      if (!c || !canManagePost(c.user_id)) return;
+      const msg = isAuthor(c.user_id)
+        ? '이 댓글을 삭제하시겠습니까?'
+        : `[관리자 권한] ${c.user_name}님의 댓글을 삭제하시겠습니까?`;
+      if (!confirm(msg)) return;
       state.News_Comments = state.News_Comments.filter(x => x.comment_id !== commentId);
       saveState();
       postToSheet('delete_news_comment', {
@@ -3410,12 +3401,10 @@ function openEditPrayerModal(prayerId) {
       showToast('댓글이 삭제되었습니다.', 'info');
       render();
     }
-
     function renderNewsTab() {
       const thread = ensureWeeklyBulletinThread();
       const comments = (state.News_Comments || []).filter(c => String(c.news_id) === String(thread.news_id));
       const cacheBustUrl = `${BULLETIN_PAGE_URL}?v=${thread.category}`;
-
       return `
         <section class="flex items-center justify-between gap-2">
           <div>
@@ -3427,7 +3416,6 @@ function openEditPrayerModal(prayerId) {
             🔍 크게 보기
           </a>
         </section>
-
         <!-- 자동 연동 주보 뷰어 -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
           <iframe
@@ -3436,7 +3424,6 @@ function openEditPrayerModal(prayerId) {
             class="w-full h-[64vh] min-h-[480px] border-0 bg-white"
             loading="lazy">
           </iframe>
-
           <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
             <span class="text-[11px] text-slate-500">화면이 작으면 우측 상단 <strong>크게 보기</strong>를 눌러주세요.</span>
             <button type="button" onclick="likeNews('${thread.news_id}')"
@@ -3447,14 +3434,12 @@ function openEditPrayerModal(prayerId) {
               }">🙏 주보 확인 · 아멘 ${thread.like_count || 0}</button>
           </div>
         </section>
-
         <!-- 주보 확인 및 은혜 나눔 댓글 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-bold text-slate-800">💬 이번 주 주보 나눔 (${comments.length})</h4>
             <span class="text-[10px] text-slate-400">광고 문의나 아멘 인사를 남겨주세요</span>
           </div>
-
           ${comments.length > 0 ? `
             <div class="space-y-2">
               ${comments.map(c => `
@@ -3466,7 +3451,7 @@ function openEditPrayerModal(prayerId) {
                     </div>
                     <p class="text-slate-700 mt-0.5 leading-relaxed whitespace-pre-line break-words">${escapeHtml(c.content)}</p>
                   </div>
-                  ${isAuthor(c.user_id) ? `
+                  ${canManagePost(c.user_id) ? `
                     <button type="button" onclick="deleteNewsComment('${c.comment_id}')"
                       class="text-[10px] font-bold text-rose-500 hover:text-rose-700 shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200">삭제</button>
                   ` : ''}
@@ -3474,7 +3459,6 @@ function openEditPrayerModal(prayerId) {
               `).join('')}
             </div>
           ` : ''}
-
           <form onsubmit="addNewsComment(event, '${thread.news_id}')" class="flex items-center gap-1.5">
             <input id="news-comment-input-${thread.news_id}" type="text" required
               placeholder="${state.currentUser ? '주보 확인 인사나 은혜를 남겨주세요...' : '로그인 후 댓글을 작성할 수 있습니다'}"
@@ -3492,7 +3476,6 @@ function openEditPrayerModal(prayerId) {
       if (!state.currentUser) return [];
       return state.Mokjang_Memberships[state.currentUser.user_id] || [];
     }
-
     function toggleMokjangJoin(mokjangId) {
       if (!state.currentUser) { openLoginModal(true); return; }
       const uid = state.currentUser.user_id;
@@ -3507,7 +3490,6 @@ function openEditPrayerModal(prayerId) {
       saveState();
       render();
     }
-
     function enterMokjangRoom(mokjangId) {
       const user = state.currentUser;
       const joined = getUserMokjangs().includes(mokjangId);
@@ -3519,7 +3501,6 @@ function openEditPrayerModal(prayerId) {
       ui.mokjangRoomTab = 'notice';
       render();
     }
-
     function openAddMokjangPostModal(mokjangId, tab) {
       const tabNames = { notice: '목장 공지', life: '삶 나눔', chat: '목장 소통' };
       openModal(`
@@ -3538,7 +3519,6 @@ function openEditPrayerModal(prayerId) {
         </div>
       `);
     }
-
     function handleAddMokjangPost(e, mokjangId, tab) {
       e.preventDefault();
       const user = state.currentUser || CHURCH_USERS[2];
@@ -3569,7 +3549,7 @@ function openEditPrayerModal(prayerId) {
     }
 function openEditMokjangPostModal(postId) {
       const p = state.Mokjang_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -3586,11 +3566,10 @@ function openEditMokjangPostModal(postId) {
         </div>
       `);
     }
-
     function handleEditMokjangPost(e, postId) {
       e.preventDefault();
       const p = state.Mokjang_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       p.title = document.getElementById('edit-mk-title').value.trim();
       p.content = document.getElementById('edit-mk-content').value.trim();
       saveState();
@@ -3602,11 +3581,13 @@ function openEditMokjangPostModal(postId) {
       showToast('목장 글이 수정되었습니다.');
       render();
     }
-
     function deleteMokjangPost(postId) {
       const p = state.Mokjang_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
-      if (!confirm('이 목장 글을 삭제하시겠습니까?')) return;
+      if (!p || !canManagePost(p.user_id)) return;
+      const msg = isAuthor(p.user_id)
+        ? '이 목장 글을 삭제하시겠습니까?'
+        : `[관리자 권한] ${p.user_name}님의 목장 글을 삭제하시겠습니까?`;
+      if (!confirm(msg)) return;
       state.Mokjang_Posts = state.Mokjang_Posts.filter(x => x.post_id !== postId);
       state.lastSeenCounts.mokjang = getVisibleCount('mokjang');
       saveState();
@@ -3617,7 +3598,6 @@ function openEditMokjangPostModal(postId) {
     function renderMokjangTab() {
       const user = state.currentUser;
       const myMokjangs = getUserMokjangs();
-
       if (ui.mokjangSubTab === 'room' && ui.selectedMokjangId) {
         const mk = MOKJANG_LIST.find(m => m.mokjang_id === ui.selectedMokjangId);
         const posts = state.Mokjang_Posts.filter(p => p.mokjang_id === ui.selectedMokjangId && p.tab === ui.mokjangRoomTab);
@@ -3630,17 +3610,14 @@ function openEditMokjangPostModal(postId) {
             <h2 class="text-base font-bold">🏠 ${mk.name}</h2>
             <p class="text-xs text-blue-100 mt-1">${mk.schedule} · ${mk.place}</p>
           </section>
-
           <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
             ${[['notice','목장 공지'],['life','삶 나눔'],['chat','목장 소통']].map(([k, lbl]) => `
               <button type="button" onclick="ui.mokjangRoomTab='${k}'; render();"
                 class="py-2 rounded-xl text-xs font-bold ${ui.mokjangRoomTab === k ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">${lbl}</button>
             `).join('')}
           </div>
-
           <button type="button" onclick="openAddMokjangPostModal('${mk.mokjang_id}', '${ui.mokjangRoomTab}')"
             class="w-full py-2.5 rounded-xl border-2 border-[#3B4D7A] text-[#3B4D7A] font-bold text-xs">+ 이 공간에 글 쓰기</button>
-
           <div class="space-y-2.5">
             ${posts.length === 0 ? '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">등록된 글이 없습니다.</div>' : posts.map(p => `
               <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
@@ -3650,7 +3627,7 @@ function openEditMokjangPostModal(postId) {
                 </div>
               <h4 class="text-sm font-bold text-slate-900">${escapeHtml(p.title)}</h4>
                 <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
-                ${isAuthor(p.user_id) ? `
+                ${canManagePost(p.user_id) ? `
                   <div class="pt-1 flex justify-end gap-1.5">
                     <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
                     <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
@@ -3661,20 +3638,17 @@ function openEditMokjangPostModal(postId) {
           </div>
         `;
       }  
-
       return `
         <div>
           <h2 class="text-base font-bold text-slate-900">목장 공동체</h2>
           <p class="text-[11px] text-slate-500">목자와 가족이 함께 삶을 나누는 소그룹 공간입니다.</p>
         </div>
-
         <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
           <button type="button" onclick="ui.mokjangSubTab='room'; ui.selectedMokjangId=null; render();"
             class="py-2 rounded-xl text-xs font-bold ${ui.mokjangSubTab === 'room' ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">🏠 목장 방 입장</button>
           <button type="button" onclick="ui.mokjangSubTab='guide'; ui.selectedMokjangId=null; render();"
             class="py-2 rounded-xl text-xs font-bold ${ui.mokjangSubTab === 'guide' ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">📋 목장 안내·참여</button>
         </div>
-
         <section class="space-y-3">
           ${MOKJANG_LIST.map(mk => {
             const joined = myMokjangs.includes(mk.mokjang_id);
@@ -3714,7 +3688,6 @@ function openEditMokjangPostModal(postId) {
         </section>
       `;
     }
-
     // =========================================================================
     // 10. 탭 5: 공동체 신앙훈련 (훈련 안내 / 나의 훈련 / 신앙훈련반)
     // =========================================================================
@@ -3722,7 +3695,6 @@ function openEditMokjangPostModal(postId) {
       if (!state.currentUser) return [];
       return state.Training_Enrollments[state.currentUser.user_id] || [];
     }
-
     function toggleTrainingEnroll(courseId) {
       if (!state.currentUser) { openLoginModal(true); return; }
       const uid = state.currentUser.user_id;
@@ -3737,7 +3709,6 @@ function openEditMokjangPostModal(postId) {
       saveState();
       render();
     }
-
     function enterTrainingRoom(courseId) {
       const user = state.currentUser;
       const enrolled = getUserEnrollments().includes(courseId);
@@ -3749,7 +3720,6 @@ function openEditMokjangPostModal(postId) {
       ui.trainingRoomTab = 'notice';
       render();
     }
-
     function openAddTrainingPostModal(courseId, tab, postKind) {
       openModal(`
         <div class="space-y-4">
@@ -3779,7 +3749,6 @@ function openEditMokjangPostModal(postId) {
         </div>
       `);
     }
-
     function handleAddTrainingPost(e, courseId, tab, postKind) {
       e.preventDefault();
       const user = state.currentUser || CHURCH_USERS[2];
@@ -3810,7 +3779,7 @@ function openEditMokjangPostModal(postId) {
     }
 function openEditTrainingPostModal(postId) {
       const p = state.Training_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -3839,11 +3808,10 @@ function openEditTrainingPostModal(postId) {
         </div>
       `);
     }
-
     function handleEditTrainingPost(e, postId) {
       e.preventDefault();
       const p = state.Training_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
+      if (!p || !canManagePost(p.user_id)) return;
       p.week_num = Number(document.getElementById('edit-tr-week').value);
       p.title = document.getElementById('edit-tr-title').value.trim();
       p.content = document.getElementById('edit-tr-content').value.trim();
@@ -3856,11 +3824,13 @@ function openEditTrainingPostModal(postId) {
       showToast('신앙훈련 글이 수정되었습니다.');
       render();
     }
-
     function deleteTrainingPost(postId) {
       const p = state.Training_Posts.find(x => x.post_id === postId);
-      if (!p || !isAuthor(p.user_id)) return;
-      if (!confirm('이 신앙훈련 글을 삭제하시겠습니까?')) return;
+      if (!p || !canManagePost(p.user_id)) return;
+      const msg = isAuthor(p.user_id)
+        ? '이 신앙훈련 글을 삭제하시겠습니까?'
+        : `[관리자 권한] ${p.user_name}님의 신앙훈련 글을 삭제하시겠습니까?`;
+      if (!confirm(msg)) return;
       state.Training_Posts = state.Training_Posts.filter(x => x.post_id !== postId);
       state.lastSeenCounts.training = getVisibleCount('training');
       saveState();
@@ -3876,34 +3846,28 @@ function openEditTrainingPostModal(postId) {
         render();
       }
     }
-
     function renderTrainingTab() {
       const user = state.currentUser;
       const myCourses = getUserEnrollments();
-
       if (ui.trainingSubTab === 'rooms' && ui.selectedCourseId) {
         const course = TRAINING_COURSES.find(c => c.course_id === ui.selectedCourseId);
         const posts = state.Training_Posts.filter(p => p.course_id === ui.selectedCourseId && p.tab === ui.trainingRoomTab);
         const canPostNotice = user && (user.role === 'pastor' || user.role === 'leader');
-
         return `
           <div class="flex items-center justify-between">
             <button type="button" onclick="ui.selectedCourseId=null; render();" class="text-xs font-bold text-[#3B4D7A] px-3 py-1.5 rounded-xl bg-white border border-slate-200">&lt; 훈련반 목록</button>
             <span class="text-[11px] font-bold text-slate-500">${course.term} · ${course.type}</span>
           </div>
-
           <section class="bg-[#3B4D7A] text-white rounded-2xl p-4 shadow-sm">
             <h2 class="text-sm font-bold">🎓 ${course.title}</h2>
             <p class="text-[11px] text-blue-100 mt-1">${course.schedule} · 인도: ${course.leader}</p>
           </section>
-
           <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
             ${[['notice','반내 공지'],['task','과제 제시·제출'],['chat','소통 영역']].map(([k, lbl]) => `
               <button type="button" onclick="ui.trainingRoomTab='${k}'; render();"
                 class="py-2 rounded-xl text-xs font-bold ${ui.trainingRoomTab === k ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">${lbl}</button>
             `).join('')}
           </div>
-
           <div class="flex gap-2">
             ${ui.trainingRoomTab === 'notice' && canPostNotice ? `
               <button type="button" onclick="openAddTrainingPostModal('${course.course_id}', 'notice', '반내 공지')"
@@ -3920,7 +3884,6 @@ function openEditTrainingPostModal(postId) {
                 class="flex-1 py-2.5 rounded-xl border-2 border-[#3B4D7A] text-[#3B4D7A] font-bold text-xs">+ 반 소통 글 쓰기</button>
             ` : ''}
           </div>
-
           <div class="space-y-2.5">
             ${posts.length === 0 ? '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">아직 등록된 글이 없습니다.</div>' : posts.map(p => `
               <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
@@ -3936,7 +3899,7 @@ function openEditTrainingPostModal(postId) {
               <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
                   <span class="text-[11px] text-slate-400">${escapeHtml(p.user_name)} (${escapeHtml(p.user_title)})</span>
                   <div class="flex items-center gap-1.5">
-                    ${isAuthor(p.user_id) ? `
+                    ${canManagePost(p.user_id) ? `
                       <button type="button" onclick="openEditTrainingPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
                       <button type="button" onclick="deleteTrainingPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
                     ` : ''}
@@ -3949,20 +3912,17 @@ function openEditTrainingPostModal(postId) {
           </div>
         `;
       }
-
       return `
         <div>
           <h2 class="text-base font-bold text-slate-900">공동체 신앙훈련</h2>
           <p class="text-[11px] text-slate-500">훈련 안내 확인, 나의 과제 제출, 참여 훈련반 소통을 한곳에서 이용합니다.</p>
         </div>
-
         <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
           ${[['guide','① 훈련 안내'],['my','② 나의 훈련'],['rooms','③ 신앙훈련반']].map(([k, lbl]) => `
             <button type="button" onclick="ui.trainingSubTab='${k}'; ui.selectedCourseId=null; render();"
               class="py-2 rounded-xl text-[11px] font-bold ${ui.trainingSubTab === k ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">${lbl}</button>
           `).join('')}
         </div>
-
         ${ui.trainingSubTab === 'guide' ? `
           <section class="space-y-3">
             ${TRAINING_COURSES.map(c => {
@@ -3985,7 +3945,6 @@ function openEditTrainingPostModal(postId) {
             }).join('')}
           </section>
         ` : ''}
-
         ${ui.trainingSubTab === 'my' ? `
           <section class="space-y-3">
             ${myCourses.length === 0 ? `
@@ -4015,7 +3974,6 @@ function openEditTrainingPostModal(postId) {
             }).join('')}
           </section>
         ` : ''}
-
         ${ui.trainingSubTab === 'rooms' ? `
           <section class="space-y-2.5">
             <p class="text-[11px] text-slate-500 px-1">본인이 참여한 신앙훈련반을 클릭해 입장하세요.</p>
@@ -4042,7 +4000,6 @@ function openEditTrainingPostModal(postId) {
         ` : ''}
       `;
     }
-
     // =========================================================================
     // 11. 탭 6: 내기록 (통독 캘린더 · 알림 설정 · 68명 가족 명부 · 시트 연동)
     // =========================================================================
@@ -4052,7 +4009,6 @@ function openEditTrainingPostModal(postId) {
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-
     function renderDirectoryList() {
       const listEl = document.getElementById('dir-list-body');
       const tabsEl = document.getElementById('dir-role-tabs');
@@ -4078,7 +4034,6 @@ function openEditTrainingPostModal(postId) {
         </div>
       `).join('');
     }
-
     function openDirectoryModal() {
       openModal(`
         <div class="space-y-3">
@@ -4095,7 +4050,6 @@ function openEditTrainingPostModal(postId) {
       `);
       renderDirectoryList();
     }
-
     function renderNotifyToggleRow(key, title, desc) {
       const on = !!(state.notifications && state.notifications[key]);
       return `
@@ -4111,7 +4065,6 @@ function openEditTrainingPostModal(postId) {
         </div>
       `;
     }
-
     function renderMyTab() {
       const user = state.currentUser;
       const doneDates = new Set(
@@ -4120,12 +4073,10 @@ function openEditTrainingPostModal(postId) {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const doneCount = plans.filter(p => doneDates.has(p.date)).length;
       const pct = Math.round((doneCount / plans.length) * 100);
-
       const myQtCount = user ? state.Meditations.filter(m => m.user_id === user.user_id).length : 0;
       const myPrayerCount = user ? state.Prayers.filter(p => p.user_id === user.user_id).length : 0;
       const myNewsCount = user ? state.Family_News.filter(n => n.user_id === user.user_id).length : 0;
       const n = state.notifications || DEFAULT_DATA.notifications;
-
       return `
         <!-- 프로필 카드 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
@@ -4139,7 +4090,6 @@ function openEditTrainingPostModal(postId) {
           <button type="button" onclick="openLoginModal(true)"
             class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200">계정 전환</button>
         </section>
-
         <!-- 알림 설정 카드 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -4148,12 +4098,10 @@ function openEditTrainingPostModal(postId) {
               ${ONESIGNAL_APP_ID ? '푸시 연동됨' : '앱 알림 + 캘린더'}
             </span>
           </div>
-
           <button type="button" onclick="requestPushPermission()"
             class="w-full py-2.5 rounded-xl bg-[#3B4D7A] text-white font-bold text-xs hover:bg-[#2F3E64] active:scale-[0.99] transition">
             🔔 스마트폰 푸시 알림 허용하기
           </button>
-
           <div class="divide-y divide-slate-100">
             <div class="py-2 space-y-2">
               ${renderNotifyToggleRow('dailyWord', '매일 말씀 묵상 알림', '선택한 시간에 오늘의 말씀을 알려드립니다.')}
@@ -4173,11 +4121,10 @@ function openEditTrainingPostModal(postId) {
             </div>
             ${renderNotifyToggleRow('prayer', '기도제목 새 글 알림', '함께 기도할 새 제목이 올라올 때 표시')}
             ${renderNotifyToggleRow('news', '가족 소식 알림', '교회 공지 및 가족 소식 등록 시 표시')}
-            ${renderNotifyToggleRow('mokjang', '내 목장 새 글 알림', '참여 중인 목장 방에 새 글이 올라올 때')}
-            ${renderNotifyToggleRow('training', '신앙훈련 공지·과제 알림', '수강 중인 훈련반 공지 및 과제 등록 시')}
+            ${isFeatureEnabled('show_mokjang') ? renderNotifyToggleRow('mokjang', '내 목장 새 글 알림', '참여 중인 목장 방에 새 글이 올라올 때') : ''}
+            ${isFeatureEnabled('show_training') ? renderNotifyToggleRow('training', '신앙훈련 공지·과제 알림', '수강 중인 훈련반 공지 및 과제 등록 시') : ''}
           </div>
         </section>
-
         <!-- 18일 묵상 통독 현황 & 미니 캘린더 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <div class="flex items-center justify-between">
@@ -4210,7 +4157,6 @@ function openEditTrainingPostModal(postId) {
             }).join('')}
           </div>
         </section>
-
         <!-- 나의 영적 일기 요약 & 명부 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <h3 class="text-sm font-bold text-slate-900">🗂 나의 활동 기록</h3>
@@ -4233,7 +4179,6 @@ function openEditTrainingPostModal(postId) {
             📖 선한목자교회 가족 명부 보기 (${CHURCH_USERS.length}명)
           </button>
         </section>
-
         <!-- 앱 설정 & 구글 시트 실시간 연동 -->
         <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
           <h3 class="text-sm font-bold text-slate-900">⚙️ 화면 및 연동 설정</h3>
@@ -4246,7 +4191,6 @@ function openEditTrainingPostModal(postId) {
               `).join('')}
             </div>
           </div>
-
           <div class="pt-2 border-t border-slate-100 space-y-2">
             <div class="flex items-center justify-between">
               <p class="text-xs font-bold text-slate-800">🔗 구글 시트(Apps Script) URL</p>
@@ -4262,7 +4206,6 @@ function openEditTrainingPostModal(postId) {
               <button type="button" onclick="resetDemo()" class="py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs">초기화</button>
             </div>
           </div>
-
           <div class="pt-2 border-t border-slate-100 bg-blue-50/70 rounded-xl p-3 text-[11px] text-slate-700 space-y-1">
             <p class="font-bold text-[#3B4D7A]">📱 스마트폰 홈 화면에 앱처럼 추가하기</p>
             <p>• <strong>아이폰(Safari):</strong> 하단 공유(↑) 버튼 &rarr; '홈 화면에 추가'</p>
@@ -4271,7 +4214,6 @@ function openEditTrainingPostModal(postId) {
         </section>
       `;
     }
-
     function saveGasUrl() {
       const input = document.getElementById('gas-url-input');
       state.gasUrl = input ? input.value.trim() : '';
@@ -4285,7 +4227,6 @@ function openEditTrainingPostModal(postId) {
         render();
       }
     }
-
     function resetDemo() {
       if (!confirm('기기 내 캐시 데이터를 초기화하고 구글 시트에서 다시 불러오시겠습니까?')) return;
       localStorage.removeItem(STORAGE_KEY);
@@ -4311,16 +4252,28 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
     showToast('브라우저 주소창 왼쪽에서 알림 권한을 허용해 주세요.', 'info');
     return false;
   }
-  const reg = await navigator.serviceWorker?.getRegistration('/goodshepherd-kj/');
-  if (reg && typeof reg.showNotification === 'function') {
-    await reg.showNotification(title, {
-      body,
-      tag: 'goodshepherd-daily-qt',
-      renotify: true,
-      data: { url: '/goodshepherd-kj/' }
-    });
-  } else {
+  try {
+    const reg =
+      (await navigator.serviceWorker?.getRegistration('/goodshepherd-kj/')) ||
+      (await navigator.serviceWorker?.ready);
+    if (reg && typeof reg.showNotification === 'function') {
+      await reg.showNotification(title, {
+        body,
+        icon: './icon.png',
+        tag: 'goodshepherd-daily-qt',
+        renotify: true,
+        data: { url: '/goodshepherd-kj/' }
+      });
+      return true;
+    }
+  } catch (e) {
+    console.warn('서비스워커 알림 표시 실패:', e);
+  }
+  try {
     new Notification(title, { body });
+  } catch (e) {
+    showToast('알림 서비스워커가 아직 준비되지 않았습니다. 앱을 새로고침 후 다시 시도해 주세요.', 'info');
+    return false;
   }
   return true;
 }
@@ -4371,7 +4324,6 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
     const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
       ? state.Daily_Plans
       : DEFAULT_PLANS;
-
     let targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
     if (targetIdx < 0) {
       for (let i = planList.length - 1; i >= 0; i--) {
@@ -4397,7 +4349,6 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
       }
     };
   </script>
-
   <!-- OneSignal SDK가 자체적으로 OneSignalSDKWorker.js를 등록하므로 중복 등록 방지 -->
   <script>
     if ('serviceWorker' in navigator && (typeof ONESIGNAL_APP_ID === 'undefined' || !ONESIGNAL_APP_ID)) {
@@ -4408,3 +4359,4 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
   </script>
 </body>
 </html>
+index.html 표시 중입니다.
