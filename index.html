@@ -55,31 +55,6 @@
       animation: slideUp 0.2s ease-out forwards;
     }
   </style>
-
-  <!-- OneSignal 웹 푸시 SDK -->
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-  <script>
-    window.__oneSignalStatus = 'init';
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      try {
-        await OneSignal.init({
-          appId: "805697bf-8feb-4fe7-8f58-dc29ad5611ad",
-          serviceWorkerPath: "goodshepherd-kj/OneSignalSDKWorker.js",
-          serviceWorkerParam: { scope: "/goodshepherd-kj/" },
-          autoResubscribe: true,
-          notifyButton: { enable: false }
-        });
-        window.__oneSignalStatus = 'ready';
-        if (typeof render === 'function' && typeof ui !== 'undefined' && ui.activeTab === 'my') render();
-      } catch (err) {
-        window.__oneSignalStatus = 'error';
-        window.__oneSignalError = (err && err.message) ? err.message : String(err || '초기화 실패');
-        console.error('OneSignal 초기화 오류:', err);
-        if (typeof render === 'function' && typeof ui !== 'undefined' && ui.activeTab === 'my') render();
-      }
-    });
-  </script>
 </head>
 <body class="min-h-screen flex justify-center items-start md:py-6">
 
@@ -258,7 +233,6 @@
     // =========================================================================
     const STORAGE_KEY = 'good_shepherd_pwa_v10_bible55_2027';
     const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyJItTeakowsebocCdqMl0pzZhD7R27UlgKPIUQoDSfKSs6ESptvu2_f5vyZzQJudHvsg/exec';
-    const ONESIGNAL_APP_ID = '805697bf-8feb-4fe7-8f58-dc29ad5611ad';
 
     // 기능 표시 설정 기본값 (구글 시트 Settings 탭 값이 없을 때 사용되는 JS fallback)
     const DEFAULT_FEATURES = {
@@ -1680,14 +1654,6 @@
       gasUrl: DEFAULT_SHEET_URL,
       currentUser: null,
       fontSize: 'normal',
-      notifications: {
-        dailyWord: true,
-        dailyTime: '07:00',
-        prayer: true,
-        news: true,
-        mokjang: true,
-        training: true
-      },
       features: { ...DEFAULT_FEATURES },
       lastSeenCounts: {
         prayer: 4,
@@ -1805,7 +1771,6 @@
             ...parsed,
             gasUrl: parsed.gasUrl !== undefined ? parsed.gasUrl : DEFAULT_SHEET_URL,
             features: { ...DEFAULT_FEATURES, ...(parsed.features || {}) },
-            notifications: { ...DEFAULT_DATA.notifications, ...(parsed.notifications || {}) },
             lastSeenCounts: { ...DEFAULT_DATA.lastSeenCounts, ...(parsed.lastSeenCounts || {}) },
             bibleAudioPrefs: { version: 'GAE', sex: 'm', ttsRate: 1.0, ...(parsed.bibleAudioPrefs || {}) },
             Watchnight_2026: Array.isArray(parsed.Watchnight_2026) ? parsed.Watchnight_2026 : [],
@@ -1833,7 +1798,7 @@
     }
 
     // =========================================================================
-    // 2. 공통 유틸리티 & 알림(빨간 점 · 캘린더 알람 · OneSignal 태그 연동)
+    // 2. 공통 유틸리티 & 새 글 빨간 점 표시
     // =========================================================================
     function formatDateTime24(val) {
       if (val === null || val === undefined) return '';
@@ -2139,207 +2104,14 @@
         if (!dot) return;
         if (tab === 'mokjang' && !isFeatureEnabled('show_mokjang')) { dot.classList.add('hidden'); return; }
         if (tab === 'training' && !isFeatureEnabled('show_training')) { dot.classList.add('hidden'); return; }
-        const enabled = state.notifications && state.notifications[tab];
         const currentCount = getVisibleCount(tab);
         const seenCount = (state.lastSeenCounts && state.lastSeenCounts[tab]) || 0;
-        if (enabled && currentCount > seenCount && ui.activeTab !== tab) {
+        if (currentCount > seenCount && ui.activeTab !== tab) {
           dot.classList.remove('hidden');
         } else {
           dot.classList.add('hidden');
         }
       });
-    }
-
-    function toggleNotification(key) {
-      state.notifications[key] = !state.notifications[key];
-      saveState();
-      syncOneSignalTags();
-      const labels = {
-        dailyWord: '매일 말씀 알림',
-        prayer: '기도제목 새 글 알림',
-        news: '가족 소식 알림',
-        mokjang: '내 목장 알림',
-        training: '신앙훈련 알림'
-      };
-      showToast(`${labels[key]}: ${state.notifications[key] ? '켜짐 🔔' : '꺼짐 🔕'}`, 'info');
-      render();
-    }
-
-function changeNotifyTime(val) {
-  state.notifications.dailyTime = val;
-  saveState();
-  syncOneSignalTags();
-  showToast(`매일 말씀 알림 시간이 ${val}로 설정되었습니다.`, 'info');
-  if (typeof requestAndTestNotification === 'function') {
-    requestAndTestNotification('선한목자교회 말씀·묵상', `매일 ${val} 알림이 설정되었습니다.`);
-  }
-}
-
-    function downloadDailyBibleAlarm() {
-      const timeStr = (state.notifications && state.notifications.dailyTime) || '07:00';
-      const [hh, mm] = timeStr.split(':');
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      const dtStart = `${y}${m}${d}T${hh}${mm}00`;
-      const endH = String(Number(hh)).padStart(2, '0');
-      const endM = String(Math.min(59, Number(mm) + 15)).padStart(2, '0');
-      const dtEnd = `${y}${m}${d}T${endH}${endM}00`;
-
-      const ics = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//GoodShepherdChurch//BibleApp//KO',
-        'BEGIN:VEVENT',
-        `UID:goodshepherd-daily-${Date.now()}@church`,
-        `DTSTART;TZID=Asia/Seoul:${dtStart}`,
-        `DTEND;TZID=Asia/Seoul:${dtEnd}`,
-        'RRULE:FREQ=DAILY',
-        'SUMMARY:[선한목자교회] 오늘의 말씀 읽기 & 묵상',
-        'DESCRIPTION:오늘의 말씀을 읽고 함께 묵상을 나눠요.\\n앱 열기: https://jyh2512.github.io/goodshepherd-kj/',
-        'URL:https://jyh2512.github.io/goodshepherd-kj/',
-        'BEGIN:VALARM',
-        'TRIGGER:PT0M',
-        'ACTION:DISPLAY',
-        'DESCRIPTION:오늘의 말씀 묵상 시간입니다.',
-        'END:VALARM',
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = '선한목자교회_매일말씀알람.ics';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`매일 ${timeStr} 캘린더 알람 파일이 저장되었습니다. 열어서 '추가'를 눌러주세요!`);
-    }
-
-    function syncOneSignalTags() {
-      if (!ONESIGNAL_APP_ID || typeof window.OneSignalDeferred === 'undefined') return;
-      window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          if (!OneSignal || !OneSignal.User) return;
-          const n = state.notifications || {};
-          const u = state.currentUser || {};
-          await OneSignal.User.addTags({
-            notify_word: n.dailyWord ? '1' : '0',
-            notify_time: n.dailyTime || '07:00',
-            notify_prayer: n.prayer ? '1' : '0',
-            notify_news: n.news ? '1' : '0',
-            notify_mokjang: n.mokjang ? '1' : '0',
-            notify_training: n.training ? '1' : '0',
-            user_role: u.role || 'member',
-            user_id: u.user_id || ''
-          });
-        } catch (err) {
-          console.warn('OneSignal 태그 동기화 경고:', err);
-        }
-      });
-    }
-
-    function isIosBrowserNotStandalone() {
-      const ua = navigator.userAgent || '';
-      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      return isIOS && !isStandalone;
-    }
-
-    async function requestPushPermission() {
-      // iOS는 반드시 홈 화면에 추가한 PWA(standalone)로 실행해야 웹 푸시가 동작합니다.
-      if (isIosBrowserNotStandalone()) {
-        showToast('아이폰은 Safari [공유 → 홈 화면에 추가] 후 앱으로 열어 알림을 허용해 주세요.', 'info');
-        return;
-      }
-
-      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        showToast('이 브라우저는 웹 푸시 알림을 지원하지 않습니다.', 'info');
-        return;
-      }
-
-      if (Notification.permission === 'denied') {
-        showToast('기기 설정에서 알림이 차단되어 있습니다. 허용으로 바꿔주세요.', 'error');
-        return;
-      }
-
-      if (ONESIGNAL_APP_ID && window.__oneSignalStatus === 'ready' && typeof window.OneSignalDeferred !== 'undefined') {
-        try {
-          const result = await new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error('OneSignal SDK 응답 시간 초과')), 10000);
-            window.OneSignalDeferred.push(async function(OneSignal) {
-              try {
-                if (OneSignal.Notifications && typeof OneSignal.Notifications.requestPermission === 'function') {
-                  await OneSignal.Notifications.requestPermission();
-                }
-                const granted = OneSignal.Notifications?.permission === true || Notification.permission === 'granted';
-                if (!granted) {
-                  clearTimeout(timer);
-                  resolve({ granted: false, optedIn: false });
-                  return;
-                }
-                if (OneSignal.User && OneSignal.User.PushSubscription) {
-                  await OneSignal.User.PushSubscription.optIn();
-                }
-                syncOneSignalTags();
-                clearTimeout(timer);
-                resolve({
-                  granted: true,
-                  optedIn: Boolean(OneSignal.User?.PushSubscription?.optedIn),
-                  subId: OneSignal.User?.PushSubscription?.id || ''
-                });
-              } catch (e) {
-                clearTimeout(timer);
-                reject(e);
-              }
-            });
-          });
-
-          if (!result.granted) {
-            showToast('알림 권한이 허용되지 않았습니다.', 'info');
-            return;
-          }
-          if (result.optedIn) {
-            showToast('스마트폰 푸시 알림이 정상 연결되었습니다! 🔔');
-          } else {
-            showToast('권한은 허용되었으나 푸시 구독이 완료되지 않았습니다. 앱을 다시 열어 시도해 주세요.', 'info');
-          }
-        } catch (err) {
-          console.error('OneSignal 푸시 권한 오류:', err);
-          showToast('푸시 구독 중 오류가 발생했습니다: ' + (err.message || err), 'error');
-        }
-        return;
-      }
-
-      if (window.__oneSignalStatus === 'error') {
-        try {
-          const perm = await Notification.requestPermission();
-          if (perm === 'granted') {
-            showToast('브라우저 알림은 허용되었습니다. 서버 푸시 연동 전까지는 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
-          } else {
-            showToast('서버 푸시가 아직 미연결 상태입니다. 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
-          }
-        } catch (e) {
-          showToast('서버 푸시가 아직 미연결 상태입니다. 아래 [휴대폰 매일 알람 등록]을 이용해 주세요.', 'info');
-        }
-        return;
-      }
-
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm === 'granted') {
-          showToast('브라우저 알림이 허용되었습니다! 🔔');
-        } else {
-          showToast('알림 권한이 허용되지 않았습니다.', 'info');
-        }
-      } catch (err) {
-        console.error('푸시 권한 오류:', err);
-        showToast('알림 설정 중 오류가 발생했습니다: ' + (err.message || err), 'error');
-      }
     }
 
     function updateHeaderBadges() {
@@ -2768,7 +2540,6 @@ if (targetIdx >= 0) {
       state.currentUser = { ...found };
       saveLoginProfile(found);
       saveState();
-      syncOneSignalTags();
       closeModal();
       showToast(`${found.name} (${found.title})님, 바로 입장했습니다! 👋`);
       render();
@@ -2872,7 +2643,6 @@ if (targetIdx >= 0) {
         try { localStorage.removeItem(SAVED_LOGIN_KEY); } catch (err) {}
       }
       saveState();
-      syncOneSignalTags();
       closeModal();
       showToast(`${found.name} (${found.title})님, 환영합니다!`);
       render();
@@ -2883,7 +2653,6 @@ if (targetIdx >= 0) {
       if (!found) return;
       state.currentUser = { ...found };
       saveState();
-      syncOneSignalTags();
       closeModal();
       showToast(`${found.name} (${found.title}) 계정으로 입장했습니다.`);
       render();
@@ -5609,7 +5378,7 @@ function openEditTrainingPostModal(postId) {
     }
 
     // =========================================================================
-    // 11. 탭 6: 내기록 (통독 캘린더 · 알림 설정 · 68명 가족 명부 · 시트 연동)
+    // 11. 탭 6: 내기록 (통독 캘린더 · 68명 가족 명부 · 시트 연동)
     // =========================================================================
     function jumpToPlan(idx) {
       ui.selectedPlanIdx = idx;
@@ -5664,22 +5433,6 @@ function openEditTrainingPostModal(postId) {
       renderDirectoryList();
     }
 
-    function renderNotifyToggleRow(key, title, desc) {
-      const on = !!(state.notifications && state.notifications[key]);
-      return `
-        <div class="flex items-center justify-between gap-3 py-2">
-          <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-800">${title}</p>
-            <p class="text-[11px] text-slate-400">${desc}</p>
-          </div>
-          <button type="button" onclick="toggleNotification('${key}')" aria-pressed="${on}"
-            class="w-11 h-6 rounded-full p-0.5 transition shrink-0 ${on ? 'bg-[#3B4D7A]' : 'bg-slate-300'}">
-            <span class="block w-5 h-5 rounded-full bg-white shadow transform transition ${on ? 'translate-x-5' : 'translate-x-0'}"></span>
-          </button>
-        </div>
-      `;
-    }
-
     function renderMyTab() {
       const user = state.currentUser;
       const doneDates = new Set(
@@ -5692,7 +5445,6 @@ function openEditTrainingPostModal(postId) {
       const myQtCount = user ? state.Meditations.filter(m => m.user_id === user.user_id).length : 0;
       const myPrayerCount = user ? state.Prayers.filter(p => p.user_id === user.user_id).length : 0;
       const myNewsCount = user ? state.Family_News.filter(n => n.user_id === user.user_id).length : 0;
-      const n = state.notifications || DEFAULT_DATA.notifications;
 
       return `
         <!-- 프로필 카드 -->
@@ -5706,56 +5458,6 @@ function openEditTrainingPostModal(postId) {
           </div>
           <button type="button" onclick="openLoginModal(true)"
             class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200">계정 전환</button>
-        </section>
-
-        <!-- 알림 설정 카드 -->
-        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">🔔 알림 설정</h3>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              window.__oneSignalStatus === 'ready'
-                ? 'bg-emerald-50 text-emerald-700'
-                : (window.__oneSignalStatus === 'error' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-[#3B4D7A]')
-            }">
-              ${window.__oneSignalStatus === 'ready' ? '푸시 연동됨' : (window.__oneSignalStatus === 'error' ? '푸시 미연결 (캘린더 사용 가능)' : '앱 알림 + 캘린더')}
-            </span>
-          </div>
-
-          <button type="button" onclick="requestPushPermission()"
-            class="w-full py-2.5 rounded-xl bg-[#3B4D7A] text-white font-bold text-xs hover:bg-[#2F3E64] active:scale-[0.99] transition">
-            🔔 스마트폰 푸시 알림 허용하기
-          </button>
-
-          ${window.__oneSignalStatus === 'error' ? `
-            <div class="rounded-xl bg-amber-50/90 border border-amber-200/90 p-2.5 text-[11px] text-amber-900 space-y-1 leading-relaxed">
-              <p class="font-bold">💡 휴대폰 알림 안내</p>
-              <p>실시간 웹 푸시 서버(OneSignal) 연결 전에도 아래 <strong>[📅 휴대폰 매일 알람 등록]</strong>을 누르시면 아이폰·안드로이드 모두 매일 정해진 시간에 알람을 받으실 수 있습니다.</p>
-              ${isAdmin() ? `<p class="text-[10px] text-amber-700 pt-0.5">관리자 진단: OneSignal App ID(${ONESIGNAL_APP_ID.slice(0, 8)}…)가 조회되지 않습니다. 새 App ID를 발급받아 연결하면 실시간 푸시도 활성화됩니다.</p>` : ''}
-            </div>
-          ` : ''}
-
-          <div class="divide-y divide-slate-100">
-            <div class="py-2 space-y-2">
-              ${renderNotifyToggleRow('dailyWord', '매일 말씀 묵상 알림', '선택한 시간에 오늘의 말씀을 알려드립니다.')}
-              ${n.dailyWord ? `
-                <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl">
-                  <select onchange="changeNotifyTime(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700">
-                    ${['06:00','07:00','08:00','09:00','12:00','21:00','22:00'].map(t => `
-                      <option value="${t}" ${n.dailyTime === t ? 'selected' : ''}>매일 ${t}</option>
-                    `).join('')}
-                  </select>
-                  <button type="button" onclick="downloadDailyBibleAlarm()"
-                    class="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-50 text-[#3B4D7A] border border-blue-200 text-[11px] font-bold hover:bg-blue-100">
-                    📅 휴대폰 매일 알람 등록
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-            ${renderNotifyToggleRow('prayer', '기도제목 새 글 알림', '함께 기도할 새 제목이 올라올 때 표시')}
-            ${renderNotifyToggleRow('news', '가족 소식 알림', '교회 공지 및 가족 소식 등록 시 표시')}
-            ${isFeatureEnabled('show_mokjang') ? renderNotifyToggleRow('mokjang', '내 목장 새 글 알림', '참여 중인 목장 방에 새 글이 올라올 때') : ''}
-            ${isFeatureEnabled('show_training') ? renderNotifyToggleRow('training', '신앙훈련 공지·과제 알림', '수강 중인 훈련반 공지 및 과제 등록 시') : ''}
-          </div>
         </section>
 
         <!-- 18일 묵상 통독 현황 & 미니 캘린더 -->
@@ -5878,44 +5580,7 @@ function openEditTrainingPostModal(postId) {
       if (state.gasUrl) syncFromSheet(true);
       else render();
     }
-async function requestAndTestNotification(title = '선한목자교회 말씀·묵상', body = '브라우저 알림이 정상 연결되었습니다.') {
-  if (!('Notification' in window)) {
-    showToast('이 브라우저는 알림을 지원하지 않습니다.', 'info');
-    return false;
-  }
-  let permission = Notification.permission;
-  if (permission === 'default') {
-    permission = await Notification.requestPermission();
-  }
-  if (permission !== 'granted') {
-    showToast('브라우저 주소창 왼쪽에서 알림 권한을 허용해 주세요.', 'info');
-    return false;
-  }
-  try {
-    const reg =
-      (await navigator.serviceWorker?.getRegistration('/goodshepherd-kj/')) ||
-      (await navigator.serviceWorker?.ready);
-    if (reg && typeof reg.showNotification === 'function') {
-      await reg.showNotification(title, {
-        body,
-        icon: './icon.png',
-        tag: 'goodshepherd-daily-qt',
-        renotify: true,
-        data: { url: '/goodshepherd-kj/' }
-      });
-      return true;
-    }
-  } catch (e) {
-    console.warn('서비스워커 알림 표시 실패:', e);
-  }
-  try {
-    new Notification(title, { body });
-  } catch (e) {
-    showToast('알림 서비스워커가 아직 준비되지 않았습니다. 앱을 새로고침 후 다시 시도해 주세요.', 'info');
-    return false;
-  }
-  return true;
-}
+
     // =========================================================================
     // 12. 앱 초기화
     // =========================================================================
@@ -5995,9 +5660,8 @@ async function requestAndTestNotification(title = '선한목자교회 말씀·�
     };
   </script>
 
-  <!-- OneSignal SDK가 자체적으로 OneSignalSDKWorker.js를 등록하므로 중복 등록 방지 -->
   <script>
-    if ('serviceWorker' in navigator && (typeof ONESIGNAL_APP_ID === 'undefined' || !ONESIGNAL_APP_ID)) {
+    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
       });
