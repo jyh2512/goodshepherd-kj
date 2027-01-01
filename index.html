@@ -4027,6 +4027,12 @@ const isDone = Boolean(
 
           ${renderBibleAudioCard(plan)}
 
+          <button type="button" id="btn-open-bible-map" onclick="openBibleMapModal()"
+            style="${String(plan.map_img || '').trim() ? '' : 'display: none;'}"
+            class="w-full py-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-50 hover:bg-amber-100/80 text-amber-900 border border-amber-200/90 transition active:scale-[0.99] flex items-center justify-center gap-2">
+            <span>🗺️ 오늘의 3D 성경 지도 보기</span>
+          </button>
+
           <button type="button" onclick="toggleReadingComplete('${plan.plan_id}', '${plan.date}')"
             class="w-full py-3.5 rounded-xl font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 ${
               isDone
