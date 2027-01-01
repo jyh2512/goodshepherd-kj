@@ -42,5 +42,9 @@ self.addEventListener('fetch', (event) => {
   if (!event.request.url.startsWith(self.location.origin)) {
     return;
   }
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    event.respondWith(fetch(event.request, { cache: 'no-cache' }));
+    return;
+  }
   event.respondWith(fetch(event.request));
 });

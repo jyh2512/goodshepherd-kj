@@ -2231,16 +2231,26 @@
             }
           }
         }
-        if (Array.isArray(data.dailyPlans) && data.dailyPlans.length > 0) {
+        const remotePlans = Array.isArray(data.dailyPlans)
+          ? data.dailyPlans
+          : (Array.isArray(data.plans) ? data.plans : null);
+        if (remotePlans && remotePlans.length > 0) {
+          const mergedMap = new Map();
+          DEFAULT_PLANS.forEach(p => {
+            const key = String(p.plan_id || '').trim() || String(p.date || '').slice(0, 10);
+            if (key) mergedMap.set(key, { ...p });
+          });
           const fallbackById = new Map(DEFAULT_PLANS.map(p => [String(p.plan_id || '').trim(), p]));
           const fallbackByDate = new Map(DEFAULT_PLANS.map(p => [String(p.date || '').slice(0, 10), p]));
-          const mappedPlans = data.dailyPlans
+          remotePlans
             .filter(dp => dp && (dp.plan_id || dp.date))
-            .map(dp => {
+            .forEach(dp => {
               const pid = String(dp.plan_id || '').trim();
               const dt = String(dp.date || '').trim().slice(0, 10);
               const fb = fallbackById.get(pid) || fallbackByDate.get(dt) || {};
-              return {
+              const key = pid || fb.plan_id || dt;
+              if (!key) return;
+              mergedMap.set(key, {
                 ...fb,
                 plan_id: pid || fb.plan_id || '',
                 date: dt || fb.date || '',
@@ -2255,10 +2265,11 @@
                 map_img: dp.map_img !== undefined ? String(dp.map_img || '').trim() : String(fb.map_img || '').trim(),
                 map_desc: dp.map_desc !== undefined ? String(dp.map_desc || '').trim() : String(fb.map_desc || '').trim(),
                 verification_note: dp.verification_note !== undefined ? String(dp.verification_note || '').trim() : String(fb.verification_note || '').trim()
-              };
+              });
             });
-          if (mappedPlans.length > 0) {
-            state.Daily_Plans = mappedPlans;
+          const mergedPlans = Array.from(mergedMap.values()).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+          if (mergedPlans.length > 0) {
+            state.Daily_Plans = mergedPlans;
           }
         }
         if (Array.isArray(data.readingLogs) && data.readingLogs.length > 0) {
