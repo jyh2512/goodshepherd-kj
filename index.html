@@ -225,6 +225,9 @@
       <div id="modal-box" class="w-full max-w-[480px] bg-white rounded-t-3xl md:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl animate-slide-up"></div>
     </div>
 
+    <!-- 3D 성경 지도 전체화면 모달 -->
+    <div id="bible-map-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-0 md:p-4" role="dialog" aria-modal="true" aria-labelledby="bible-map-title"></div>
+
   </div>
 
   <script>
@@ -526,7 +529,11 @@
             "passage_title": "마가복음 1:1-2:12",
             "bible_text": "📖 오늘의 바이블55 읽기 범위: 마가복음 1:1-2:12\n\n바이블55 성경읽기 일정입니다. 책에 질문과 답을 기록하신 후, 가장 와닿은 한 구절과 묵상을 나눠주세요.",
             "question_1": "마가복음 1:1-2:12를 읽으며 가장 와닿은 한 구절은 무엇입니까?",
-            "question_2": "바이블55 책에 적으신 묵상 중 가족들과 나누고 싶은 한 가지는 무엇입니까?"
+            "question_2": "바이블55 책에 적으신 묵상 중 가족들과 나누고 싶은 한 가지는 무엇입니까?",
+            "map_title": "갈릴리 바다와 가버나움",
+            "map_img": "./maps/sample_galilee.webp",
+            "map_desc": "예수님께서 공생애를 시작하시며 제자들을 부르시고 가버나움 회당에서 가르치시며 수많은 병자를 고치신 갈릴리 북서쪽 호반 지역입니다. 요단강 세례와 광야 시험 이후 갈릴리로 오신 예수님의 이동 경로와 어부들의 삶의 터전을 지도로 살펴보며 오늘 말씀을 묵상해 보세요.",
+            "verification_note": "1세기 갈릴리 현무암 주거지 및 석회암 회당 고증 완료 (테스트 샘플)"
       },
       {
             "plan_id": "B55_2027_20270105",
@@ -2224,6 +2231,36 @@
             }
           }
         }
+        if (Array.isArray(data.dailyPlans) && data.dailyPlans.length > 0) {
+          const fallbackById = new Map(DEFAULT_PLANS.map(p => [String(p.plan_id || '').trim(), p]));
+          const fallbackByDate = new Map(DEFAULT_PLANS.map(p => [String(p.date || '').slice(0, 10), p]));
+          const mappedPlans = data.dailyPlans
+            .filter(dp => dp && (dp.plan_id || dp.date))
+            .map(dp => {
+              const pid = String(dp.plan_id || '').trim();
+              const dt = String(dp.date || '').trim().slice(0, 10);
+              const fb = fallbackById.get(pid) || fallbackByDate.get(dt) || {};
+              return {
+                ...fb,
+                plan_id: pid || fb.plan_id || '',
+                date: dt || fb.date || '',
+                day_label: String(dp.day_label ?? fb.day_label ?? '').trim(),
+                day_num: String(dp.day_num ?? fb.day_num ?? '').trim(),
+                book_page: String(dp.book_page ?? fb.book_page ?? '').trim(),
+                passage_title: String(dp.passage_title ?? fb.passage_title ?? '').trim(),
+                bible_text: String(dp.bible_text ?? fb.bible_text ?? ''),
+                question_1: String(dp.question_1 ?? fb.question_1 ?? ''),
+                question_2: String(dp.question_2 ?? fb.question_2 ?? ''),
+                map_title: dp.map_title !== undefined ? String(dp.map_title || '').trim() : String(fb.map_title || '').trim(),
+                map_img: dp.map_img !== undefined ? String(dp.map_img || '').trim() : String(fb.map_img || '').trim(),
+                map_desc: dp.map_desc !== undefined ? String(dp.map_desc || '').trim() : String(fb.map_desc || '').trim(),
+                verification_note: dp.verification_note !== undefined ? String(dp.verification_note || '').trim() : String(fb.verification_note || '').trim()
+              };
+            });
+          if (mappedPlans.length > 0) {
+            state.Daily_Plans = mappedPlans;
+          }
+        }
         if (Array.isArray(data.readingLogs) && data.readingLogs.length > 0) {
           const mappedLogs = data.readingLogs.map(r => ({
             log_id: String(r.log_id || ('L' + r.user_id + r.date)),
@@ -3357,6 +3394,241 @@ if (targetIdx >= 0) {
       ui.bibleExpanded = !ui.bibleExpanded;
       render();
     }
+
+    const bibleMapViewerState = {
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      minScale: 1,
+      maxScale: 4,
+      pointers: new Map(),
+      pinchStartDist: 0,
+      pinchStartScale: 1,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragOriginTx: 0,
+      dragOriginTy: 0,
+      lastTapTime: 0
+    };
+
+    function applyBibleMapTransform() {
+      const img = document.getElementById('bible-map-img');
+      const stage = document.getElementById('bible-map-stage');
+      const label = document.getElementById('bible-map-zoom-label');
+      if (!img || !stage) return;
+
+      const s = Math.max(bibleMapViewerState.minScale, Math.min(bibleMapViewerState.maxScale, bibleMapViewerState.scale));
+      bibleMapViewerState.scale = s;
+
+      if (s <= 1.01) {
+        bibleMapViewerState.scale = 1;
+        bibleMapViewerState.tx = 0;
+        bibleMapViewerState.ty = 0;
+      } else {
+        const rect = stage.getBoundingClientRect();
+        const maxX = Math.max(0, (rect.width * (s - 1)) / 2 + 40);
+        const maxY = Math.max(0, (rect.height * (s - 1)) / 2 + 40);
+        bibleMapViewerState.tx = Math.max(-maxX, Math.min(maxX, bibleMapViewerState.tx));
+        bibleMapViewerState.ty = Math.max(-maxY, Math.min(maxY, bibleMapViewerState.ty));
+      }
+
+      img.style.transform = `translate3d(${bibleMapViewerState.tx}px, ${bibleMapViewerState.ty}px, 0) scale(${bibleMapViewerState.scale})`;
+      if (label) label.textContent = `${Math.round(bibleMapViewerState.scale * 100)}%`;
+    }
+
+    function zoomBibleMap(delta) {
+      bibleMapViewerState.scale = Math.max(
+        bibleMapViewerState.minScale,
+        Math.min(bibleMapViewerState.maxScale, +(bibleMapViewerState.scale + delta).toFixed(2))
+      );
+      applyBibleMapTransform();
+    }
+
+    function resetBibleMapZoom() {
+      bibleMapViewerState.scale = 1;
+      bibleMapViewerState.tx = 0;
+      bibleMapViewerState.ty = 0;
+      applyBibleMapTransform();
+    }
+
+    function initBibleMapGestures() {
+      const stage = document.getElementById('bible-map-stage');
+      if (!stage) return;
+
+      const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          bibleMapViewerState.pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+          bibleMapViewerState.pinchStartScale = bibleMapViewerState.scale;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - bibleMapViewerState.lastTapTime < 280) {
+            e.preventDefault();
+            if (bibleMapViewerState.scale > 1.2) {
+              resetBibleMapZoom();
+            } else {
+              bibleMapViewerState.scale = 2.2;
+              applyBibleMapTransform();
+            }
+            bibleMapViewerState.lastTapTime = 0;
+            return;
+          }
+          bibleMapViewerState.lastTapTime = now;
+          bibleMapViewerState.dragStartX = e.touches[0].clientX;
+          bibleMapViewerState.dragStartY = e.touches[0].clientY;
+          bibleMapViewerState.dragOriginTx = bibleMapViewerState.tx;
+          bibleMapViewerState.dragOriginTy = bibleMapViewerState.ty;
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && bibleMapViewerState.pinchStartDist > 0) {
+          e.preventDefault();
+          const dist = getTouchDist(e.touches[0], e.touches[1]);
+          const ratio = dist / bibleMapViewerState.pinchStartDist;
+          bibleMapViewerState.scale = bibleMapViewerState.pinchStartScale * ratio;
+          applyBibleMapTransform();
+        } else if (e.touches.length === 1 && bibleMapViewerState.scale > 1) {
+          e.preventDefault();
+          bibleMapViewerState.tx = bibleMapViewerState.dragOriginTx + (e.touches[0].clientX - bibleMapViewerState.dragStartX);
+          bibleMapViewerState.ty = bibleMapViewerState.dragOriginTy + (e.touches[0].clientY - bibleMapViewerState.dragStartY);
+          applyBibleMapTransform();
+        }
+      }, { passive: false });
+
+      stage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.25 : -0.25;
+        zoomBibleMap(delta);
+      }, { passive: false });
+
+      if (!window.__bibleMapMouseBound) {
+        window.__bibleMapMouseBound = true;
+        window.addEventListener('mousemove', (e) => {
+          if (!bibleMapViewerState.mouseDown) return;
+          bibleMapViewerState.tx = bibleMapViewerState.dragOriginTx + (e.clientX - bibleMapViewerState.dragStartX);
+          bibleMapViewerState.ty = bibleMapViewerState.dragOriginTy + (e.clientY - bibleMapViewerState.dragStartY);
+          applyBibleMapTransform();
+        });
+        window.addEventListener('mouseup', () => { bibleMapViewerState.mouseDown = false; });
+      }
+      stage.addEventListener('mousedown', (e) => {
+        if (bibleMapViewerState.scale <= 1) return;
+        bibleMapViewerState.mouseDown = true;
+        bibleMapViewerState.dragStartX = e.clientX;
+        bibleMapViewerState.dragStartY = e.clientY;
+        bibleMapViewerState.dragOriginTx = bibleMapViewerState.tx;
+        bibleMapViewerState.dragOriginTy = bibleMapViewerState.ty;
+      });
+    }
+
+    function openBibleMapModal() {
+      const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+      const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
+      const mapImg = String(plan?.map_img || '').trim();
+      if (!mapImg) {
+        showToast('오늘 등록된 성경 지도가 없습니다.', 'info');
+        return;
+      }
+
+      const mapTitle = String(plan?.map_title || '').trim() || `${plan?.passage_title || '오늘의 말씀'} 성경 지도`;
+      const mapDesc = String(plan?.map_desc || '').trim();
+      const verificationNote = String(plan?.verification_note || '').trim();
+
+      const modal = document.getElementById('bible-map-modal');
+      if (!modal) return;
+
+      resetBibleMapZoom();
+      modal.innerHTML = `
+        <div class="w-full h-full md:max-w-2xl md:h-[92vh] md:rounded-3xl bg-white flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+          <!-- 상단 헤더 -->
+          <div class="px-4 py-3 bg-[#3B4D7A] text-white flex items-center justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+              <p class="text-[10px] font-bold text-blue-100/90">🗺️ 3D 성경 지도 · ${escapeHtml(plan.passage_title || '')}</p>
+              <h3 id="bible-map-title" class="text-sm sm:text-base font-bold truncate">${escapeHtml(mapTitle)}</h3>
+            </div>
+            <button type="button" onclick="closeBibleMapModal()" aria-label="닫기"
+              class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xl font-bold flex items-center justify-center shrink-0 transition">
+              &times;
+            </button>
+          </div>
+
+          <!-- 중앙 이미지 뷰어 (핀치 줌 & 패닝) -->
+          <div id="bible-map-stage" class="flex-1 min-h-0 relative bg-slate-900 overflow-hidden select-none flex items-center justify-center" style="touch-action: none;">
+            <img id="bible-map-img"
+              src="${escapeHtml(mapImg)}"
+              alt="${escapeHtml(mapTitle)}"
+              loading="lazy"
+              draggable="false"
+              onerror="this.style.display='none'; document.getElementById('bible-map-error')?.classList.remove('hidden');"
+              class="max-w-full max-h-full object-contain transition-transform duration-75 ease-out will-change-transform" />
+
+            <div id="bible-map-error" class="hidden text-center text-slate-300 px-6 space-y-1.5">
+              <p class="text-2xl">🗺️</p>
+              <p class="text-xs font-bold">지도 이미지를 불러오지 못했습니다.</p>
+              <p class="text-[11px] text-slate-400">네트워크 연결을 확인하거나 잠시 후 다시 열어주세요.</p>
+            </div>
+
+            <div class="absolute top-3 left-3 pointer-events-none px-2.5 py-1 rounded-full bg-slate-950/65 text-white text-[10px] font-bold backdrop-blur-sm">
+              손가락으로 확대 · 이동
+            </div>
+
+            <div class="absolute bottom-3 right-3 flex items-center gap-1 bg-slate-950/75 text-white rounded-xl p-1 backdrop-blur-sm shadow-lg">
+              <button type="button" onclick="zoomBibleMap(-0.4)" aria-label="축소"
+                class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm font-bold flex items-center justify-center">−</button>
+              <button type="button" id="bible-map-zoom-label" onclick="resetBibleMapZoom()" title="원래 크기로"
+                class="px-2 h-7 rounded-lg hover:bg-white/15 text-[11px] font-bold tabular-nums">100%</button>
+              <button type="button" onclick="zoomBibleMap(0.4)" aria-label="확대"
+                class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm font-bold flex items-center justify-center">+</button>
+            </div>
+          </div>
+
+          <!-- 하단 해설 영역 -->
+          <div class="bg-white border-t border-slate-200 px-4 py-3.5 max-h-[34vh] overflow-y-auto shrink-0 space-y-2.5">
+            ${mapDesc ? `
+              <p class="text-xs sm:text-sm text-slate-700 whitespace-pre-line" style="line-height: 1.65; word-break: keep-all;">${escapeHtml(mapDesc)}</p>
+            ` : `
+              <p class="text-xs text-slate-400">등록된 지리·역사 해설이 없습니다.</p>
+            `}
+            ${verificationNote ? `
+              <div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+                  <span>✓</span>
+                  <span>${escapeHtml(verificationNote)}</span>
+                </span>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      modal.onclick = function (e) {
+        if (e.target === modal) closeBibleMapModal();
+      };
+      initBibleMapGestures();
+    }
+
+    function closeBibleMapModal() {
+      const modal = document.getElementById('bible-map-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.innerHTML = '';
+      }
+      document.body.style.overflow = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const mapModal = document.getElementById('bible-map-modal');
+        if (mapModal && !mapModal.classList.contains('hidden')) {
+          closeBibleMapModal();
+        }
+      }
+    });
 
     function toggleReadingComplete(planId, dateStr) {
       const user = state.currentUser || CHURCH_USERS[2];
