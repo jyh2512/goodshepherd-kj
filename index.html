@@ -529,11 +529,7 @@
             "passage_title": "마가복음 1:1-2:12",
             "bible_text": "📖 오늘의 바이블55 읽기 범위: 마가복음 1:1-2:12\n\n바이블55 성경읽기 일정입니다. 책에 질문과 답을 기록하신 후, 가장 와닿은 한 구절과 묵상을 나눠주세요.",
             "question_1": "마가복음 1:1-2:12를 읽으며 가장 와닿은 한 구절은 무엇입니까?",
-            "question_2": "바이블55 책에 적으신 묵상 중 가족들과 나누고 싶은 한 가지는 무엇입니까?",
-            "map_title": "갈릴리 바다와 가버나움",
-            "map_img": "./maps/sample_galilee.webp",
-            "map_desc": "예수님께서 공생애를 시작하시며 제자들을 부르시고 가버나움 회당에서 가르치시며 수많은 병자를 고치신 갈릴리 북서쪽 호반 지역입니다. 요단강 세례와 광야 시험 이후 갈릴리로 오신 예수님의 이동 경로와 어부들의 삶의 터전을 지도로 살펴보며 오늘 말씀을 묵상해 보세요.",
-            "verification_note": "1세기 갈릴리 현무암 주거지 및 석회암 회당 고증 완료 (테스트 샘플)"
+            "question_2": "바이블55 책에 적으신 묵상 중 가족들과 나누고 싶은 한 가지는 무엇입니까?"
       },
       {
             "plan_id": "B55_2027_20270105",
@@ -3535,10 +3531,24 @@ if (targetIdx >= 0) {
       });
     }
 
+    function normalizeMapImgUrl(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return '';
+      const driveFileMatch = val.match(/https?:\/\/drive\.google\.com\/file\/d\/([^/?#]+)/i);
+      if (driveFileMatch && driveFileMatch[1]) {
+        return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w2000`;
+      }
+      const driveOpenMatch = val.match(/https?:\/\/drive\.google\.com\/open\?id=([^&#]+)/i);
+      if (driveOpenMatch && driveOpenMatch[1]) {
+        return `https://drive.google.com/thumbnail?id=${driveOpenMatch[1]}&sz=w2000`;
+      }
+      return val;
+    }
+
     function openBibleMapModal() {
       const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
       const plan = plans[ui.selectedPlanIdx] || DEFAULT_PLANS[0];
-      const mapImg = String(plan?.map_img || '').trim();
+      const mapImg = normalizeMapImgUrl(plan?.map_img);
       if (!mapImg) {
         showToast('오늘 등록된 성경 지도가 없습니다.', 'info');
         return;
