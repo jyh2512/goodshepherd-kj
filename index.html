@@ -1764,6 +1764,59 @@
       syncStatus: 'idle'
     };
 
+    const UI_VIEW_STATE_KEY = 'good_shepherd_ui_view_v1';
+    const BULLETIN_SESSION_VER = Date.now();
+
+    function saveUiViewState(scrollYOverride) {
+      try {
+        const plans = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0) ? state.Daily_Plans : DEFAULT_PLANS;
+        const currentPlan = plans[ui.selectedPlanIdx];
+        const payload = {
+          activeTab: ui.activeTab || 'today',
+          selectedPlanDate: currentPlan ? String(currentPlan.date || '').slice(0, 10) : '',
+          bibleExpanded: Boolean(ui.bibleExpanded),
+          qtFilter: ui.qtFilter || 'all',
+          prayerFilter: ui.prayerFilter || 'all',
+          newsFilter: ui.newsFilter || 'all',
+          mokjangSubTab: ui.mokjangSubTab || 'room',
+          selectedMokjangId: ui.selectedMokjangId || null,
+          mokjangRoomTab: ui.mokjangRoomTab || 'notice',
+          trainingSubTab: ui.trainingSubTab || 'rooms',
+          selectedCourseId: ui.selectedCourseId || null,
+          trainingRoomTab: ui.trainingRoomTab || 'notice',
+          watchnightSubTab: ui.watchnightSubTab || 'form',
+          scrollY: typeof scrollYOverride === 'number' ? scrollYOverride : Math.max(0, Math.round(window.scrollY || 0)),
+          savedAt: Date.now()
+        };
+        localStorage.setItem(UI_VIEW_STATE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function restoreUiViewState() {
+      try {
+        const raw = localStorage.getItem(UI_VIEW_STATE_KEY);
+        if (!raw) return null;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== 'object') return null;
+        const allowedTabs = ['today', 'prayer', 'news', 'mokjang', 'training', 'my', 'watchnight'];
+        if (allowedTabs.includes(saved.activeTab)) ui.activeTab = saved.activeTab;
+        if (typeof saved.bibleExpanded === 'boolean') ui.bibleExpanded = saved.bibleExpanded;
+        if (saved.qtFilter) ui.qtFilter = saved.qtFilter;
+        if (saved.prayerFilter) ui.prayerFilter = saved.prayerFilter;
+        if (saved.newsFilter) ui.newsFilter = saved.newsFilter;
+        if (saved.mokjangSubTab) ui.mokjangSubTab = saved.mokjangSubTab;
+        if (saved.selectedMokjangId !== undefined) ui.selectedMokjangId = saved.selectedMokjangId;
+        if (saved.mokjangRoomTab) ui.mokjangRoomTab = saved.mokjangRoomTab;
+        if (saved.trainingSubTab) ui.trainingSubTab = saved.trainingSubTab;
+        if (saved.selectedCourseId !== undefined) ui.selectedCourseId = saved.selectedCourseId;
+        if (saved.trainingRoomTab) ui.trainingRoomTab = saved.trainingRoomTab;
+        if (saved.watchnightSubTab) ui.watchnightSubTab = saved.watchnightSubTab;
+        return saved;
+      } catch (e) {
+        return null;
+      }
+    }
+
     function loadState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -2453,26 +2506,37 @@ state.Reading_Logs = Array.from(dedupMap.values());
 
         ui.syncStatus = 'synced';
         saveState();
-       const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
-  ? state.Daily_Plans
-  : DEFAULT_PLANS;
+        const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
+          ? state.Daily_Plans
+          : DEFAULT_PLANS;
 
-let targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
-if (targetIdx < 0) {
-  for (let i = planList.length - 1; i >= 0; i--) {
-    const d = String(planList[i].date || '').slice(0, 10);
-    if (d && d <= kstToday) {
-      targetIdx = i;
-      break;
-    }
-  }
-}
-if (targetIdx >= 0) {
-  ui.selectedPlanIdx = targetIdx;
-} else {
-  ui.selectedPlanIdx = 0;
-}
+        const prevSelectedDate = (() => {
+          try {
+            const saved = JSON.parse(localStorage.getItem(UI_VIEW_STATE_KEY) || 'null');
+            return saved && saved.selectedPlanDate ? String(saved.selectedPlanDate).slice(0, 10) : '';
+          } catch (e) { return ''; }
+        })();
+        let targetIdx = prevSelectedDate
+          ? planList.findIndex(p => String(p.date || '').slice(0, 10) === prevSelectedDate)
+          : -1;
+        if (targetIdx < 0) {
+          targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
+        }
+        if (targetIdx < 0) {
+          for (let i = planList.length - 1; i >= 0; i--) {
+            const d = String(planList[i].date || '').slice(0, 10);
+            if (d && d <= kstToday) {
+              targetIdx = i;
+              break;
+            }
+          }
+        }
+        if (targetIdx >= 0) {
+          ui.selectedPlanIdx = targetIdx;
+        } else {
+          ui.selectedPlanIdx = 0;
+        }
         render();
         if (showNotice) showToast('구글 시트와 실시간 동기화가 완료되었습니다! ✓');
       } catch (err) {
@@ -2744,6 +2808,8 @@ if (targetIdx >= 0) {
       else if (ui.activeTab === 'mokjang') main.innerHTML = renderMokjangTab();
       else if (ui.activeTab === 'training') main.innerHTML = renderTrainingTab();
       else if (ui.activeTab === 'my') main.innerHTML = renderMyTab();
+
+      saveUiViewState();
     }
 
     // =========================================================================
@@ -5002,7 +5068,7 @@ function openEditPrayerModal(prayerId) {
     function renderNewsTab() {
       const thread = ensureWeeklyBulletinThread();
       const comments = (state.News_Comments || []).filter(c => String(c.news_id) === String(thread.news_id));
-      const cacheBustUrl = `${BULLETIN_PAGE_URL}?v=${thread.category}`;
+      const cacheBustUrl = `${BULLETIN_PAGE_URL}?v=${thread.category}_${BULLETIN_SESSION_VER}`;
 
       return `
         <section class="flex items-center justify-between gap-2">
@@ -5941,25 +6007,40 @@ function openEditTrainingPostModal(postId) {
             if (merged) saveState();
           } catch (e) {}
         })();
+        const restoredView = restoreUiViewState();
         const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
-      ? state.Daily_Plans
-      : DEFAULT_PLANS;
+        const planList = (Array.isArray(state.Daily_Plans) && state.Daily_Plans.length > 0)
+          ? state.Daily_Plans
+          : DEFAULT_PLANS;
 
-    let targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
-    if (targetIdx < 0) {
-      for (let i = planList.length - 1; i >= 0; i--) {
-        const d = String(planList[i].date || '').slice(0, 10);
-        if (d && d <= kstToday) {
-          targetIdx = i;
-          break;
+        let targetIdx = (restoredView && restoredView.selectedPlanDate)
+          ? planList.findIndex(p => String(p.date || '').slice(0, 10) === restoredView.selectedPlanDate)
+          : -1;
+        if (targetIdx < 0) {
+          targetIdx = planList.findIndex(p => String(p.date || '').slice(0, 10) === kstToday);
         }
-      }
-    }
-    if (targetIdx >= 0) {
-      ui.selectedPlanIdx = targetIdx;
-    }
+        if (targetIdx < 0) {
+          for (let i = planList.length - 1; i >= 0; i--) {
+            const d = String(planList[i].date || '').slice(0, 10);
+            if (d && d <= kstToday) {
+              targetIdx = i;
+              break;
+            }
+          }
+        }
+        if (targetIdx >= 0) {
+          ui.selectedPlanIdx = targetIdx;
+        }
         render();
+        if (restoredView && typeof restoredView.scrollY === 'number' && restoredView.scrollY > 0) {
+          requestAnimationFrame(() => window.scrollTo(0, restoredView.scrollY));
+        }
+        let scrollSaveTimer = null;
+        window.addEventListener('scroll', () => {
+          if (scrollSaveTimer) clearTimeout(scrollSaveTimer);
+          scrollSaveTimer = setTimeout(() => saveUiViewState(), 250);
+        }, { passive: true });
+        window.addEventListener('pagehide', () => saveUiViewState());
         if (!state.currentUser) {
           openLoginModal(false);
         }
