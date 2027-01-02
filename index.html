@@ -5332,7 +5332,281 @@ function openEditPrayerModal(prayerId) {
       });
     }
 
+    let mokjangAttachmentDraft = null;
+    const mokjangAttachmentRegistry = new Map();
+
+    function normalizeAttachmentUrl(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return '';
+      if (/^data:(image\/|application\/pdf)/i.test(val)) return val;
+      if (/^https?:\/\//i.test(val)) return val;
+      return '';
+    }
+
+    function parseMokjangAttachment(rawContent) {
+      const raw = String(rawContent || '');
+      const attachments = [];
+      const text = raw.replace(/\n*\[\[ATTACH\|(image|pdf)\|([^|\]]*)\|([^\]]+)\]\]/g, (_, kind, name, url) => {
+        const safeUrl = normalizeAttachmentUrl(url);
+        if (safeUrl) {
+          attachments.push({ kind, name: String(name || '첨부파일').trim(), url: safeUrl });
+        }
+        return '';
+      }).trim();
+      return { text, attachments };
+    }
+
+    function serializeMokjangContent(text, attachment) {
+      const cleanText = String(text || '').trim();
+      if (!attachment || !attachment.url) return cleanText;
+      const safeName = String(attachment.name || '첨부파일').replace(/[|\r\n\]]/g, ' ').trim() || '첨부파일';
+      const safeKind = attachment.kind === 'pdf' ? 'pdf' : 'image';
+      const marker = `[[ATTACH|${safeKind}|${safeName}|${attachment.url}]]`;
+      return cleanText ? `${cleanText}\n\n${marker}` : marker;
+    }
+
+    function compressImageFileToDataUrl(file, maxChars = 40000) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('지원하지 않는 이미지 형식입니다.'));
+          img.onload = () => {
+            const steps = [
+              [1100, 0.78],
+              [900, 0.7],
+              [720, 0.62],
+              [560, 0.52],
+              [420, 0.45]
+            ];
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            for (const [maxDim, quality] of steps) {
+              const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+              const w = Math.max(1, Math.round(img.width * ratio));
+              const h = Math.max(1, Math.round(img.height * ratio));
+              canvas.width = w;
+              canvas.height = h;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const out = canvas.toDataURL('image/jpeg', quality);
+              if (out.length <= maxChars) {
+                resolve(out);
+                return;
+              }
+            }
+            reject(new Error('이미지 용량이 너무 큽니다. 더 작은 이미지를 선택해 주세요.'));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderMokjangAttachmentDraftPreview(prefix) {
+      const box = document.getElementById(`${prefix}-attach-preview`);
+      if (!box) return;
+      if (!mokjangAttachmentDraft) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const att = mokjangAttachmentDraft;
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-blue-50/80 border border-blue-200">
+          <div class="flex items-center gap-2 min-w-0">
+            ${att.kind === 'image'
+              ? `<img src="${escapeHtml(att.url)}" alt="${escapeHtml(att.name)}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />`
+              : `<span class="w-10 h-10 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">PDF</span>`
+            }
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(att.name)}</p>
+              <p class="text-[10px] text-slate-500">${att.kind === 'pdf' ? 'PDF 문서 첨부됨' : '그림 파일 첨부됨'}</p>
+            </div>
+          </div>
+          <button type="button" onclick="clearMokjangAttachmentDraft('${prefix}')"
+            class="px-2 py-1 rounded-lg bg-white text-rose-600 border border-rose-200 text-[11px] font-bold shrink-0">제거</button>
+        </div>
+      `;
+    }
+
+    function clearMokjangAttachmentDraft(prefix) {
+      mokjangAttachmentDraft = null;
+      const fileInput = document.getElementById(`${prefix}-file-input`);
+      const urlInput = document.getElementById(`${prefix}-file-url`);
+      if (fileInput) fileInput.value = '';
+      if (urlInput) urlInput.value = '';
+      renderMokjangAttachmentDraftPreview(prefix);
+    }
+
+    async function handleMokjangFileSelect(inputEl, prefix) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+      if (!isPdf && !isImg) {
+        showToast('그림(JPG·PNG·WebP) 또는 PDF 파일만 첨부할 수 있습니다.', 'error');
+        inputEl.value = '';
+        return;
+      }
+      try {
+        if (isImg) {
+          showToast('그림 파일을 최적화하는 중입니다...', 'info');
+          const compressed = await compressImageFileToDataUrl(file, 40000);
+          mokjangAttachmentDraft = { kind: 'image', name: file.name, url: compressed };
+          renderMokjangAttachmentDraftPreview(prefix);
+          showToast('그림 파일이 첨부되었습니다! 🖼️');
+        } else {
+          const dataUrl = await readFileAsDataUrl(file);
+          if (dataUrl.length > 43000) {
+            inputEl.value = '';
+            showToast('PDF 용량이 커서(약 32KB 초과) 직접 저장이 어렵습니다. 아래 링크 칸에 Google Drive 링크를 붙여넣어 주세요.', 'info');
+            return;
+          }
+          mokjangAttachmentDraft = { kind: 'pdf', name: file.name, url: dataUrl };
+          renderMokjangAttachmentDraftPreview(prefix);
+          showToast('PDF 파일이 첨부되었습니다! 📄');
+        }
+      } catch (err) {
+        showToast(err.message || '파일 처리 중 오류가 발생했습니다.', 'error');
+        inputEl.value = '';
+      }
+    }
+
+    function applyMokjangAttachmentUrl(prefix) {
+      const urlInput = document.getElementById(`${prefix}-file-url`);
+      const rawUrl = (urlInput?.value || '').trim();
+      if (!rawUrl) {
+        if (mokjangAttachmentDraft && /^https?:\/\//i.test(mokjangAttachmentDraft.url)) {
+          mokjangAttachmentDraft = null;
+          renderMokjangAttachmentDraftPreview(prefix);
+        }
+        return;
+      }
+      if (!/^https?:\/\//i.test(rawUrl)) {
+        showToast('https:// 로 시작하는 파일 또는 Google Drive 링크를 입력해 주세요.', 'error');
+        return;
+      }
+      const isImgUrl = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(rawUrl);
+      const kind = isImgUrl ? 'image' : 'pdf';
+      const displayUrl = isImgUrl ? normalizeMapImgUrl(rawUrl) : rawUrl;
+      mokjangAttachmentDraft = {
+        kind,
+        name: kind === 'pdf' ? '첨부 PDF 문서' : '첨부 이미지',
+        url: displayUrl
+      };
+      renderMokjangAttachmentDraftPreview(prefix);
+    }
+
+    function openMokjangImagePreview(regKey) {
+      const att = mokjangAttachmentRegistry.get(regKey);
+      if (!att) return;
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900 truncate">🖼️ ${escapeHtml(att.name)}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
+          </div>
+          <div class="bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center max-h-[68vh]">
+            <img src="${escapeHtml(att.url)}" alt="${escapeHtml(att.name)}" class="max-w-full max-h-[68vh] object-contain" />
+          </div>
+          <a href="${escapeHtml(att.url)}" download="${escapeHtml(att.name)}" target="_blank" rel="noopener noreferrer"
+            class="block w-full py-2.5 rounded-xl bg-[#3B4D7A] text-white text-center text-xs font-bold">
+            원본 저장 · 크게 보기
+          </a>
+        </div>
+      `);
+    }
+
+    function openMokjangPdf(regKey) {
+      const att = mokjangAttachmentRegistry.get(regKey);
+      if (!att) return;
+      if (/^data:application\/pdf/i.test(att.url)) {
+        try {
+          const base64 = att.url.split(',')[1] || '';
+          const bin = atob(base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(blob);
+          const w = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          if (!w) {
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = att.name || 'document.pdf';
+            a.click();
+          }
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+          return;
+        } catch (e) {}
+      }
+      window.open(att.url, '_blank', 'noopener,noreferrer');
+    }
+
+    function renderMokjangAttachmentsHtml(attachments, postId) {
+      if (!Array.isArray(attachments) || attachments.length === 0) return '';
+      return `
+        <div class="pt-1.5 space-y-2">
+          ${attachments.map((att, idx) => {
+            const regKey = `${postId}_${idx}`;
+            mokjangAttachmentRegistry.set(regKey, att);
+            if (att.kind === 'image') {
+              return `
+                <button type="button" onclick="openMokjangImagePreview('${escapeHtml(regKey)}')"
+                  class="block w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-50 hover:opacity-95 transition text-left">
+                  <img src="${escapeHtml(att.url)}" alt="${escapeHtml(att.name)}" loading="lazy"
+                    class="w-full max-h-72 object-contain bg-slate-100" />
+                </button>
+              `;
+            }
+            return `
+              <button type="button" onclick="openMokjangPdf('${escapeHtml(regKey)}')"
+                class="w-full px-3 py-2.5 rounded-xl bg-rose-50/80 hover:bg-rose-100/80 border border-rose-200 flex items-center justify-between gap-2 text-left transition">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold shrink-0">PDF</span>
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(att.name)}</span>
+                </div>
+                <span class="text-[11px] font-bold text-rose-700 shrink-0">열기 &gt;</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderMokjangAttachPickerHtml(prefix) {
+      return `
+        <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">📎 그림 · PDF 파일 첨부 (선택)</span>
+            <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-[#3B4D7A] text-xs font-bold cursor-pointer hover:bg-blue-50">
+              파일 선택
+              <input id="${prefix}-file-input" type="file" accept="image/*,.pdf,application/pdf" class="hidden"
+                onchange="handleMokjangFileSelect(this, '${prefix}')" />
+            </label>
+          </div>
+          <input id="${prefix}-file-url" type="url" placeholder="또는 대용량 PDF · Google Drive 공유 링크 붙여넣기"
+            onchange="applyMokjangAttachmentUrl('${prefix}')"
+            class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#3B4D7A]" />
+          <div id="${prefix}-attach-preview" class="hidden"></div>
+        </div>
+      `;
+    }
+
     function openAddMokjangPostModal(mokjangId, tab) {
+      mokjangAttachmentDraft = null;
       const tabMeta = {
         notice: { label: '📢 목장 공지 작성', titlePh: '공지 제목 (예: 이번 주 목장 모임 안내)', bodyPh: '모임 시간, 장소, 안내 사항을 적어주세요.' },
         praise: { label: '🎵 목장 찬양 등록', titlePh: '찬양 곡명 (예: 주 하나님 지으신 모든 세계)', bodyPh: '함께 부를 찬양의 가사, 은혜 나눔, 유튜브 링크 등을 적어주세요.' },
@@ -5349,8 +5623,9 @@ function openEditPrayerModal(prayerId) {
           <form onsubmit="handleAddMokjangPost(event, '${mokjangId}', '${tab}')" class="space-y-3">
             <input id="mk-title" type="text" required placeholder="${meta.titlePh}"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
-            <textarea id="mk-content" rows="5" required placeholder="${meta.bodyPh}"
+            <textarea id="mk-content" rows="4" placeholder="${meta.bodyPh}"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none"></textarea>
+            ${renderMokjangAttachPickerHtml('mk')}
             <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">등록하기</button>
           </form>
         </div>
@@ -5359,9 +5634,16 @@ function openEditPrayerModal(prayerId) {
 
     function handleAddMokjangPost(e, mokjangId, tab) {
       e.preventDefault();
+      applyMokjangAttachmentUrl('mk');
+      const rawBody = document.getElementById('mk-content').value.trim();
+      if (!rawBody && !mokjangAttachmentDraft) {
+        showToast('내용을 입력하거나 그림/PDF 파일을 첨부해 주세요.', 'info');
+        return;
+      }
       const user = state.currentUser || CHURCH_USERS[2];
       const mk = MOKJANG_LIST.find(i => i.mokjang_id === mokjangId);
       const roleLabel = user.role === 'pastor' ? '담임목사' : (mk && mk.shepherd_id === user.user_id ? '목자' : '가족');
+      const serializedContent = serializeMokjangContent(rawBody, mokjangAttachmentDraft);
       const newPost = {
         post_id: 'MP' + Date.now(),
         mokjang_id: mokjangId,
@@ -5370,7 +5652,7 @@ function openEditPrayerModal(prayerId) {
         user_name: user.name,
         user_title: roleLabel,
         title: document.getElementById('mk-title').value.trim(),
-        content: document.getElementById('mk-content').value.trim(),
+        content: serializedContent,
         like_count: 0,
         created_at: '방금 전'
       };
@@ -5381,6 +5663,7 @@ function openEditPrayerModal(prayerId) {
         post_id: newPost.post_id, mokjang_id: mokjangId, post_type: tab,
         user_id: user.user_id, author_name: user.name, title: newPost.title, content: newPost.content
       });
+      mokjangAttachmentDraft = null;
       closeModal();
       showToast('목장 방에 글이 등록되었습니다!');
       render();
@@ -5388,6 +5671,8 @@ function openEditPrayerModal(prayerId) {
 function openEditMokjangPostModal(postId) {
       const p = state.Mokjang_Posts.find(x => x.post_id === postId);
       if (!p || !canManagePost(p.user_id)) return;
+      const parsed = parseMokjangAttachment(p.content);
+      mokjangAttachmentDraft = parsed.attachments[0] ? { ...parsed.attachments[0] } : null;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
@@ -5397,20 +5682,28 @@ function openEditMokjangPostModal(postId) {
           <form onsubmit="handleEditMokjangPost(event, '${p.post_id}')" class="space-y-3">
             <input id="edit-mk-title" type="text" required value="${escapeHtml(p.title)}"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
-            <textarea id="edit-mk-content" rows="4" required
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none">${escapeHtml(p.content)}</textarea>
+            <textarea id="edit-mk-content" rows="4"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none">${escapeHtml(parsed.text)}</textarea>
+            ${renderMokjangAttachPickerHtml('edit-mk')}
             <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">수정 저장하기</button>
           </form>
         </div>
       `);
+      renderMokjangAttachmentDraftPreview('edit-mk');
     }
 
     async function handleEditMokjangPost(e, postId) {
       e.preventDefault();
       const p = state.Mokjang_Posts.find(x => String(x.post_id) === String(postId));
       if (!p || !canManagePost(p.user_id)) return;
+      applyMokjangAttachmentUrl('edit-mk');
       const nextTitle = document.getElementById('edit-mk-title').value.trim();
-      const nextContent = document.getElementById('edit-mk-content').value.trim();
+      const rawBody = document.getElementById('edit-mk-content').value.trim();
+      if (!rawBody && !mokjangAttachmentDraft) {
+        showToast('내용을 입력하거나 그림/PDF 파일을 첨부해 주세요.', 'info');
+        return;
+      }
+      const nextContent = serializeMokjangContent(rawBody, mokjangAttachmentDraft);
       if (!DEMO_ONLY_IDS.has(String(p.post_id))) {
         const res = await postToSheet('update_mokjang_post', {
           post_id: p.post_id, user_id: state.currentUser.user_id,
@@ -5425,6 +5718,7 @@ function openEditMokjangPostModal(postId) {
       }
       p.title = nextTitle;
       p.content = nextContent;
+      mokjangAttachmentDraft = null;
       saveState();
       closeModal();
       showToast('목장 글이 수정되었습니다.');
@@ -5553,22 +5847,26 @@ function openEditMokjangPostModal(postId) {
               class="w-full py-2.5 rounded-xl border-2 border-[#3B4D7A] text-[#3B4D7A] font-bold text-xs">${writeLabelMap[activeRoomTab] || '+ 이 공간에 글 쓰기'}</button>
 
             <div class="space-y-2.5">
-              ${posts.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">${activeRoomTab === 'praise' ? '등록된 찬양이 없습니다.' : (activeRoomTab === 'question' ? '등록된 나눔질문이 없습니다.' : '등록된 글이 없습니다.')}</div>` : posts.map(p => `
-                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-900">${escapeHtml(p.user_name)} <span class="text-[#3B4D7A]">(${escapeHtml(p.user_title)})</span></span>
-                    <span class="text-[11px] text-slate-400">${escapeHtml(formatDateTime24(p.created_at))}</span>
-                  </div>
-                  <h4 class="text-sm font-bold text-slate-900">${activeRoomTab === 'praise' ? '🎵 ' : (activeRoomTab === 'question' ? '💬 ' : '')}${escapeHtml(p.title)}</h4>
-                  <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
-                  ${canManagePost(p.user_id) ? `
-                    <div class="pt-1 flex justify-end gap-1.5">
-                      <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
-                      <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+              ${posts.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">${activeRoomTab === 'praise' ? '등록된 찬양이 없습니다.' : (activeRoomTab === 'question' ? '등록된 나눔질문이 없습니다.' : '등록된 글이 없습니다.')}</div>` : posts.map(p => {
+                const parsed = parseMokjangAttachment(p.content);
+                return `
+                  <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-slate-900">${escapeHtml(p.user_name)} <span class="text-[#3B4D7A]">(${escapeHtml(p.user_title)})</span></span>
+                      <span class="text-[11px] text-slate-400">${escapeHtml(formatDateTime24(p.created_at))}</span>
                     </div>
-                  ` : ''}
-                </article>
-              `).join('')}
+                    <h4 class="text-sm font-bold text-slate-900">${activeRoomTab === 'praise' ? '🎵 ' : (activeRoomTab === 'question' ? '💬 ' : '')}${escapeHtml(p.title)}</h4>
+                    ${parsed.text ? `<p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(parsed.text)}</p>` : ''}
+                    ${renderMokjangAttachmentsHtml(parsed.attachments, p.post_id)}
+                    ${canManagePost(p.user_id) ? `
+                      <div class="pt-1 flex justify-end gap-1.5">
+                        <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                        <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                      </div>
+                    ` : ''}
+                  </article>
+                `;
+              }).join('')}
             </div>
           `}
         `;
