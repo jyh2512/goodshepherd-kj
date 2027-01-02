@@ -239,7 +239,7 @@
 
     // 기능 표시 설정 기본값 (구글 시트 Settings 탭 값이 없을 때 사용되는 JS fallback)
     const DEFAULT_FEATURES = {
-      show_mokjang: false,
+      show_mokjang: true,
       show_training: false,
       show_watchnight: true
     };
@@ -2064,6 +2064,7 @@
     }
 
     function isFeatureEnabled(key) {
+      if (key === 'show_mokjang') return true;
       return parseBoolFlag(state.features?.[key], DEFAULT_FEATURES[key] ?? false);
     }
 
@@ -2144,7 +2145,7 @@
       if (tab === 'mokjang') {
         if (!user) return 0;
         const myMks = getUserMokjangs();
-        return state.Mokjang_Posts.filter(p => user.role === 'pastor' || myMks.includes(p.mokjang_id)).length;
+        return state.Mokjang_Posts.filter(p => p.tab !== 'member_invite' && (user.role === 'pastor' || myMks.includes(p.mokjang_id))).length;
       }
       if (tab === 'training') {
         if (!user) return 0;
@@ -5142,31 +5143,84 @@ function openEditPrayerModal(prayerId) {
     // =========================================================================
     // 9. 탭 4: 목장 (정요한목장)
     // =========================================================================
-    function getUserMokjangs() {
-      if (!state.currentUser) return [];
-      return state.Mokjang_Memberships[state.currentUser.user_id] || [];
+    function isMokjangShepherdOrAdmin(mk, user = state.currentUser) {
+      if (!user) return false;
+      return isAdmin() || (mk && String(mk.shepherd_id) === String(user.user_id));
     }
 
-    function toggleMokjangJoin(mokjangId) {
-      if (!state.currentUser) { openLoginModal(true); return; }
-      const uid = state.currentUser.user_id;
-      const list = state.Mokjang_Memberships[uid] || [];
-      if (list.includes(mokjangId)) {
-        state.Mokjang_Memberships[uid] = list.filter(id => id !== mokjangId);
-        showToast('목장 참여를 취소했습니다.', 'info');
-      } else {
-        state.Mokjang_Memberships[uid] = [...list, mokjangId];
-        showToast('목장에 참여했습니다! 목장 방에 입장할 수 있습니다.');
+    function getMokjangInviteRecords(mokjangId) {
+      const seen = new Set();
+      return (state.Mokjang_Posts || []).filter(p => {
+        if (String(p.mokjang_id) !== String(mokjangId) || p.tab !== 'member_invite') return false;
+        const uid = String(p.user_id || '').trim();
+        if (!uid || seen.has(uid)) return false;
+        seen.add(uid);
+        return true;
+      });
+    }
+
+    function getMokjangMembers(mokjangId) {
+      const mk = MOKJANG_LIST.find(m => m.mokjang_id === mokjangId);
+      const membersMap = new Map();
+      const addMember = (u, extra = {}) => {
+        if (!u || !u.user_id) return;
+        const uid = String(u.user_id).trim();
+        const prev = membersMap.get(uid) || {};
+        membersMap.set(uid, {
+          user_id: uid,
+          name: u.name || prev.name || uid,
+          title: u.title || prev.title || '가족',
+          role: u.role || prev.role || 'member',
+          isShepherd: Boolean(prev.isShepherd || (mk && String(mk.shepherd_id) === uid) || extra.isShepherd),
+          invitePostId: extra.invitePostId || prev.invitePostId || null
+        });
+      };
+
+      if (mk && mk.shepherd_id) {
+        const shepherd = CHURCH_USERS.find(u => String(u.user_id) === String(mk.shepherd_id));
+        if (shepherd) addMember(shepherd, { isShepherd: true });
       }
-      saveState();
-      render();
+
+      CHURCH_USERS.forEach(u => {
+        if (String(u.group_id || '').trim() === String(mokjangId)) {
+          addMember(u);
+        }
+      });
+
+      getMokjangInviteRecords(mokjangId).forEach(inv => {
+        const found = CHURCH_USERS.find(u => String(u.user_id) === String(inv.user_id));
+        addMember(found || { user_id: inv.user_id, name: inv.user_name || inv.user_id, title: '가족' }, {
+          invitePostId: inv.post_id
+        });
+      });
+
+      return Array.from(membersMap.values()).sort((a, b) => {
+        if (a.isShepherd !== b.isShepherd) return a.isShepherd ? -1 : 1;
+        return String(a.name).localeCompare(String(b.name), 'ko');
+      });
+    }
+
+    function getUserMokjangs() {
+      const user = state.currentUser;
+      if (!user) return [];
+      const uid = String(user.user_id).trim();
+      const result = new Set(state.Mokjang_Memberships[uid] || []);
+      MOKJANG_LIST.forEach(mk => {
+        if (String(mk.shepherd_id) === uid) result.add(mk.mokjang_id);
+        if (String(user.group_id || '').trim() === mk.mokjang_id) result.add(mk.mokjang_id);
+        if (getMokjangInviteRecords(mk.mokjang_id).some(inv => String(inv.user_id) === uid)) {
+          result.add(mk.mokjang_id);
+        }
+      });
+      return Array.from(result);
     }
 
     function enterMokjangRoom(mokjangId) {
       const user = state.currentUser;
+      if (!user) { openLoginModal(true); return; }
       const joined = getUserMokjangs().includes(mokjangId);
-      if (!user || (!joined && user.role !== 'pastor')) {
-        showToast('참여 중인 목장 가족만 입장할 수 있습니다. [목장 안내]에서 먼저 참여해 주세요.', 'error');
+      if (!joined && !isAdmin()) {
+        showToast('목자의 초대를 통해 참여할 수 있는 목장입니다.', 'info');
         return;
       }
       ui.selectedMokjangId = mokjangId;
@@ -5174,18 +5228,128 @@ function openEditPrayerModal(prayerId) {
       render();
     }
 
+    function openInviteMokjangMemberModal(mokjangId) {
+      const mk = MOKJANG_LIST.find(m => m.mokjang_id === mokjangId);
+      if (!mk || !isMokjangShepherdOrAdmin(mk)) {
+        showToast('목자 또는 관리자만 목장 가족을 초대할 수 있습니다.', 'error');
+        return;
+      }
+      openModal(`
+        <div class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">✉️ ${escapeHtml(mk.name)} 초대하기</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">교회 명부에서 목장에 초대할 가족을 선택하세요.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600">✕</button>
+          </div>
+          <input id="mk-invite-search" type="text" placeholder="이름으로 검색..." oninput="renderMokjangInviteCandidates('${mokjangId}')"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#3B4D7A]" />
+          <div id="mk-invite-list" class="max-h-[52vh] overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl"></div>
+        </div>
+      `);
+      renderMokjangInviteCandidates(mokjangId);
+    }
+
+    function renderMokjangInviteCandidates(mokjangId) {
+      const listEl = document.getElementById('mk-invite-list');
+      if (!listEl) return;
+      const q = (document.getElementById('mk-invite-search')?.value || '').trim().toLowerCase();
+      const currentIds = new Set(getMokjangMembers(mokjangId).map(m => String(m.user_id)));
+      const candidates = CHURCH_USERS
+        .filter(u => !currentIds.has(String(u.user_id)))
+        .filter(u => !q || String(u.name || '').toLowerCase().includes(q) || String(u.title || '').toLowerCase().includes(q));
+
+      if (candidates.length === 0) {
+        listEl.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">초대할 수 있는 성도가 없습니다.</p>';
+        return;
+      }
+
+      listEl.innerHTML = candidates.map(u => `
+        <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(u.name)}</p>
+            <p class="text-[11px] text-slate-400">${escapeHtml(u.title || '가족')}</p>
+          </div>
+          <button type="button" onclick="inviteMokjangMember('${mokjangId}', '${escapeHtml(u.user_id)}')"
+            class="px-3 py-1.5 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold hover:bg-[#2F3E64] shrink-0">
+            + 초대
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function inviteMokjangMember(mokjangId, targetUserId) {
+      const mk = MOKJANG_LIST.find(m => m.mokjang_id === mokjangId);
+      const inviter = state.currentUser;
+      if (!mk || !isMokjangShepherdOrAdmin(mk, inviter)) return;
+      const target = CHURCH_USERS.find(u => String(u.user_id) === String(targetUserId));
+      if (!target) return;
+
+      const invitePost = {
+        post_id: 'MKM_' + Date.now() + '_' + target.user_id,
+        mokjang_id: mokjangId,
+        tab: 'member_invite',
+        user_id: target.user_id,
+        user_name: target.name,
+        user_title: target.title || '가족',
+        title: `INVITE:${inviter.user_id}`,
+        content: `${inviter.name} 목자 초대`,
+        like_count: 0,
+        created_at: '방금 전'
+      };
+      state.Mokjang_Posts.unshift(invitePost);
+      saveState();
+
+      postToSheet('add_mokjang_post', {
+        post_id: invitePost.post_id,
+        mokjang_id: mokjangId,
+        post_type: 'member_invite',
+        user_id: target.user_id,
+        author_name: target.name,
+        title: invitePost.title,
+        content: invitePost.content
+      });
+
+      showToast(`${target.name} 님을 ${mk.name}에 초대했습니다! ✉️`);
+      renderMokjangInviteCandidates(mokjangId);
+      render();
+    }
+
+    function removeMokjangMember(mokjangId, invitePostId, targetName) {
+      const mk = MOKJANG_LIST.find(m => m.mokjang_id === mokjangId);
+      if (!mk || !isMokjangShepherdOrAdmin(mk) || !invitePostId) return;
+      openConfirmModal('목장 구성원 제외', `${targetName} 님을 ${mk.name}에서 제외하시겠습니까?`, '제외하기', async () => {
+        const res = await postToSheet('delete_mokjang_post', { post_id: invitePostId, user_id: state.currentUser.user_id });
+        if (!res.ok && res.status !== 'not_found') {
+          showToast('서버 연결 오류로 처리하지 못했습니다.', 'error');
+          return;
+        }
+        state.Mokjang_Posts = state.Mokjang_Posts.filter(x => String(x.post_id) !== String(invitePostId));
+        saveState();
+        showToast(`${targetName} 님을 목장 구성원에서 제외했습니다.`, 'info');
+        render();
+      });
+    }
+
     function openAddMokjangPostModal(mokjangId, tab) {
-      const tabNames = { notice: '목장 공지', life: '삶 나눔', chat: '목장 소통' };
+      const tabMeta = {
+        notice: { label: '📢 목장 공지 작성', titlePh: '공지 제목 (예: 이번 주 목장 모임 안내)', bodyPh: '모임 시간, 장소, 안내 사항을 적어주세요.' },
+        praise: { label: '🎵 목장 찬양 등록', titlePh: '찬양 곡명 (예: 주 하나님 지으신 모든 세계)', bodyPh: '함께 부를 찬양의 가사, 은혜 나눔, 유튜브 링크 등을 적어주세요.' },
+        question: { label: '💬 나눔 질문 등록', titlePh: '나눔 질문 제목 (예: 1월 첫째 주 말씀 나눔)', bodyPh: '목장 가족들과 함께 나눌 질문들을 번호로 적어주세요.' },
+        life: { label: '🌿 삶 나눔 작성', titlePh: '제목', bodyPh: '한 주간의 감사, 기도제목, 삶의 이야기를 나눠주세요.' }
+      };
+      const meta = tabMeta[tab] || tabMeta.life;
       openModal(`
         <div class="space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-slate-900">🏠 ${tabNames[tab] || '글'} 작성</h3>
+            <h3 class="text-base font-bold text-slate-900">${meta.label}</h3>
             <button type="button" onclick="closeModal()" class="p-1.5 text-slate-400">✕</button>
           </div>
           <form onsubmit="handleAddMokjangPost(event, '${mokjangId}', '${tab}')" class="space-y-3">
-            <input id="mk-title" type="text" required placeholder="제목"
+            <input id="mk-title" type="text" required placeholder="${meta.titlePh}"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
-            <textarea id="mk-content" rows="4" required placeholder="목장 가족들과 나눌 내용을 적어주세요."
+            <textarea id="mk-content" rows="5" required placeholder="${meta.bodyPh}"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none"></textarea>
             <button type="submit" class="w-full py-3 rounded-xl bg-[#3B4D7A] text-white font-bold text-sm">등록하기</button>
           </form>
@@ -5296,92 +5460,173 @@ function openEditMokjangPostModal(postId) {
 
       if (ui.mokjangSubTab === 'room' && ui.selectedMokjangId) {
         const mk = MOKJANG_LIST.find(m => m.mokjang_id === ui.selectedMokjangId);
-        const posts = state.Mokjang_Posts.filter(p => p.mokjang_id === ui.selectedMokjangId && p.tab === ui.mokjangRoomTab);
+        if (!mk) {
+          ui.selectedMokjangId = null;
+          return renderMokjangTab();
+        }
+        const roomTabs = [
+          ['notice', '공지'],
+          ['praise', '찬양'],
+          ['question', '나눔질문'],
+          ['life', '삶나눔'],
+          ['members', '구성원']
+        ];
+        const activeRoomTab = roomTabs.some(([k]) => k === ui.mokjangRoomTab) ? ui.mokjangRoomTab : 'notice';
+        const members = getMokjangMembers(mk.mokjang_id);
+        const canInvite = isMokjangShepherdOrAdmin(mk, user);
+        const posts = state.Mokjang_Posts.filter(p => p.mokjang_id === ui.selectedMokjangId && p.tab === activeRoomTab);
+
+        const writeLabelMap = {
+          notice: '+ 목장 공지 작성하기',
+          praise: '+ 이번 주 찬양 등록하기',
+          question: '+ 목장 나눔질문 등록하기',
+          life: '+ 삶 나눔 작성하기'
+        };
+
         return `
           <div class="flex items-center justify-between">
             <button type="button" onclick="ui.selectedMokjangId=null; render();" class="text-xs font-bold text-[#3B4D7A] px-3 py-1.5 rounded-xl bg-white border border-slate-200">&lt; 목장 목록</button>
-            <span class="text-xs font-bold text-slate-600">목자: ${mk.shepherd_name}</span>
+            <span class="text-xs font-bold text-slate-600">목자: ${escapeHtml(mk.shepherd_name)} · ${members.length}명</span>
           </div>
-          <section class="bg-[#3B4D7A] text-white rounded-2xl p-4 shadow-sm">
-            <h2 class="text-base font-bold">🏠 ${mk.name}</h2>
-            <p class="text-xs text-blue-100 mt-1">${mk.schedule} · ${mk.place}</p>
+          <section class="bg-[#3B4D7A] text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-base font-bold truncate">🏠 ${escapeHtml(mk.name)}</h2>
+              <p class="text-xs text-blue-100 mt-1 truncate">${escapeHtml(mk.schedule)} · ${escapeHtml(mk.place)}</p>
+            </div>
+            ${canInvite ? `
+              <button type="button" onclick="openInviteMokjangMemberModal('${mk.mokjang_id}')"
+                class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0 transition">
+                + 가족 초대
+              </button>
+            ` : ''}
           </section>
 
-          <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
-            ${[['notice','목장 공지'],['life','삶 나눔'],['chat','목장 소통']].map(([k, lbl]) => `
+          <div class="grid grid-cols-5 gap-1 bg-white p-1.5 rounded-2xl border border-slate-200">
+            ${roomTabs.map(([k, lbl]) => `
               <button type="button" onclick="ui.mokjangRoomTab='${k}'; render();"
-                class="py-2 rounded-xl text-xs font-bold ${ui.mokjangRoomTab === k ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">${lbl}</button>
+                class="py-2 px-1 rounded-xl text-[11px] font-bold transition ${activeRoomTab === k ? 'bg-[#3B4D7A] text-white' : 'text-slate-600 hover:bg-slate-50'}">${lbl}</button>
             `).join('')}
           </div>
 
-          <button type="button" onclick="openAddMokjangPostModal('${mk.mokjang_id}', '${ui.mokjangRoomTab}')"
-            class="w-full py-2.5 rounded-xl border-2 border-[#3B4D7A] text-[#3B4D7A] font-bold text-xs">+ 이 공간에 글 쓰기</button>
-
-          <div class="space-y-2.5">
-            ${posts.length === 0 ? '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">등록된 글이 없습니다.</div>' : posts.map(p => `
-              <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-900">${escapeHtml(p.user_name)} <span class="text-[#3B4D7A]">(${escapeHtml(p.user_title)})</span></span>
-                  <span class="text-[11px] text-slate-400">${escapeHtml(formatDateTime24(p.created_at))}</span>
+          ${activeRoomTab === 'members' ? `
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">👥 목장 구성원 (${members.length}명)</h3>
+                  <p class="text-[11px] text-slate-500 mt-0.5">목자의 초대로 함께하는 ${escapeHtml(mk.name)} 가족입니다.</p>
                 </div>
-              <h4 class="text-sm font-bold text-slate-900">${escapeHtml(p.title)}</h4>
-                <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
-                ${canManagePost(p.user_id) ? `
-                  <div class="pt-1 flex justify-end gap-1.5">
-                    <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
-                    <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
-                  </div>
+                ${canInvite ? `
+                  <button type="button" onclick="openInviteMokjangMemberModal('${mk.mokjang_id}')"
+                    class="px-3 py-1.5 rounded-xl bg-[#3B4D7A] text-white text-xs font-bold shrink-0 hover:bg-[#2F3E64]">
+                    + 초대하기
+                  </button>
                 ` : ''}
-              </article>
-            `).join('')}
-          </div>
+              </div>
+
+              <div class="divide-y divide-slate-100">
+                ${members.map(m => `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-8 h-8 rounded-full ${m.isShepherd ? 'bg-[#3B4D7A] text-white' : 'bg-blue-50 text-[#3B4D7A]'} text-xs font-bold flex items-center justify-center shrink-0">
+                        ${escapeHtml(String(m.name || '').slice(0, 1))}
+                      </span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                          ${m.isShepherd ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">목자</span>' : ''}
+                        </div>
+                        <p class="text-[11px] text-slate-400">${escapeHtml(m.title || '가족')}</p>
+                      </div>
+                    </div>
+                    ${canInvite && !m.isShepherd && m.invitePostId ? `
+                      <button type="button" onclick="removeMokjangMember('${mk.mokjang_id}', '${escapeHtml(m.invitePostId)}', '${escapeHtml(m.name)}')"
+                        class="text-[11px] font-bold text-rose-600 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 shrink-0">
+                        제외
+                      </button>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          ` : `
+            <button type="button" onclick="openAddMokjangPostModal('${mk.mokjang_id}', '${activeRoomTab}')"
+              class="w-full py-2.5 rounded-xl border-2 border-[#3B4D7A] text-[#3B4D7A] font-bold text-xs">${writeLabelMap[activeRoomTab] || '+ 이 공간에 글 쓰기'}</button>
+
+            <div class="space-y-2.5">
+              ${posts.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">${activeRoomTab === 'praise' ? '등록된 찬양이 없습니다.' : (activeRoomTab === 'question' ? '등록된 나눔질문이 없습니다.' : '등록된 글이 없습니다.')}</div>` : posts.map(p => `
+                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-900">${escapeHtml(p.user_name)} <span class="text-[#3B4D7A]">(${escapeHtml(p.user_title)})</span></span>
+                    <span class="text-[11px] text-slate-400">${escapeHtml(formatDateTime24(p.created_at))}</span>
+                  </div>
+                  <h4 class="text-sm font-bold text-slate-900">${activeRoomTab === 'praise' ? '🎵 ' : (activeRoomTab === 'question' ? '💬 ' : '')}${escapeHtml(p.title)}</h4>
+                  <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
+                  ${canManagePost(p.user_id) ? `
+                    <div class="pt-1 flex justify-end gap-1.5">
+                      <button type="button" onclick="openEditMokjangPostModal('${p.post_id}')" class="text-[11px] font-bold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">수정</button>
+                      <button type="button" onclick="deleteMokjangPost('${p.post_id}')" class="text-[11px] font-bold text-rose-600 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100">삭제</button>
+                    </div>
+                  ` : ''}
+                </article>
+              `).join('')}
+            </div>
+          `}
         `;
-      }  
+      }
 
       return `
         <div>
           <h2 class="text-base font-bold text-slate-900">목장 공동체</h2>
-          <p class="text-[11px] text-slate-500">목자와 가족이 함께 삶을 나누는 소그룹 공간입니다.</p>
+          <p class="text-[11px] text-slate-500">목자의 초대로 함께 모여 찬양과 나눔질문을 나누는 공간입니다.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200">
           <button type="button" onclick="ui.mokjangSubTab='room'; ui.selectedMokjangId=null; render();"
             class="py-2 rounded-xl text-xs font-bold ${ui.mokjangSubTab === 'room' ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">🏠 목장 방 입장</button>
           <button type="button" onclick="ui.mokjangSubTab='guide'; ui.selectedMokjangId=null; render();"
-            class="py-2 rounded-xl text-xs font-bold ${ui.mokjangSubTab === 'guide' ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">📋 목장 안내·참여</button>
+            class="py-2 rounded-xl text-xs font-bold ${ui.mokjangSubTab === 'guide' ? 'bg-[#3B4D7A] text-white' : 'text-slate-600'}">📋 목장 안내</button>
         </div>
 
         <section class="space-y-3">
           ${MOKJANG_LIST.map(mk => {
             const joined = myMokjangs.includes(mk.mokjang_id);
-            const canEnter = joined || (user && user.role === 'pastor');
+            const canEnter = joined || isAdmin();
+            const canInvite = isMokjangShepherdOrAdmin(mk, user);
+            const memberCount = getMokjangMembers(mk.mokjang_id).length;
+
             if (ui.mokjangSubTab === 'guide') {
               return `
-                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
                   <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">🏠 ${mk.name}</h3>
-                    <span class="text-[11px] font-bold text-[#3B4D7A] bg-blue-50 px-2.5 py-0.5 rounded-full">목자: ${mk.shepherd_name}</span>
+                    <h3 class="text-sm font-bold text-slate-900">🏠 ${escapeHtml(mk.name)}</h3>
+                    <span class="text-[11px] font-bold text-[#3B4D7A] bg-blue-50 px-2.5 py-0.5 rounded-full">목자: ${escapeHtml(mk.shepherd_name)} · ${memberCount}명</span>
                   </div>
-                  <p class="text-xs text-slate-600">${mk.desc}</p>
-                  <p class="text-[11px] text-slate-500">🕒 ${mk.schedule} · 📍 ${mk.place}</p>
-                 <button type="button" onclick="toggleMokjangJoin('${mk.mokjang_id}')"
-                    class="w-full py-2.5 rounded-xl text-xs font-bold ${joined ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#3B4D7A] text-white'}">
-                    ${joined ? '✓ 참여 중 (클릭 시 취소)' : '+ 이 목장 참여하기'}
-                  </button>
+                  <p class="text-xs text-slate-600">${escapeHtml(mk.desc)}</p>
+                  <p class="text-[11px] text-slate-500">🕒 ${escapeHtml(mk.schedule)} · 📍 ${escapeHtml(mk.place)}</p>
+                  ${canInvite ? `
+                    <button type="button" onclick="openInviteMokjangMemberModal('${mk.mokjang_id}')"
+                      class="w-full py-2.5 rounded-xl text-xs font-bold bg-[#3B4D7A] text-white hover:bg-[#2F3E64]">
+                      ✉️ 목장 가족 초대하기
+                    </button>
+                  ` : `
+                    <div class="w-full py-2.5 px-3 rounded-xl text-center text-xs font-bold ${joined ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}">
+                      ${joined ? '✓ 목자 초대로 참여 중입니다' : '🔒 목자의 초대를 통해 참여할 수 있습니다'}
+                    </div>
+                  `}
                 </article>
               `;
             }
             return `
               <button type="button" onclick="enterMokjangRoom('${mk.mokjang_id}')"
-                class="w-full text-left bg-white rounded-2xl p-4 shadow-sm border ${canEnter ? 'border-blue-200 hover:bg-blue-50/40' : 'border-slate-200 opacity-75'} flex items-center justify-between transition">
+                class="w-full text-left bg-white rounded-2xl p-4 shadow-sm border ${canEnter ? 'border-blue-200 hover:bg-blue-50/40' : 'border-slate-200 opacity-80'} flex items-center justify-between transition">
                 <div>
                   <div class="flex items-center gap-1.5">
-                    <h3 class="text-sm font-bold text-slate-900">🏠 ${mk.name}</h3>
+                    <h3 class="text-sm font-bold text-slate-900">🏠 ${escapeHtml(mk.name)}</h3>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${canEnter ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                      ${canEnter ? '입장 가능' : '🔒 미참여'}
+                      ${canEnter ? '입장 가능' : '🔒 초대 필요'}
                     </span>
                   </div>
-                  <p class="text-xs text-slate-500 mt-1">목자: ${mk.shepherd_name} · ${mk.schedule}</p>
+                  <p class="text-xs text-slate-500 mt-1">목자: ${escapeHtml(mk.shepherd_name)} · 구성원 ${memberCount}명 · ${escapeHtml(mk.schedule)}</p>
                 </div>
                 <span class="text-slate-400 font-bold">&gt;</span>
               </button>
